@@ -46,12 +46,40 @@ Designed with a distinctive **Obsidian & Jade-Amber** editorial UI, strict backe
 
 ```text
 Quizz/
-├── docker-compose.yml       # Local PostgreSQL 16 container (added in Phase 2)
+├── docker-compose.yml       # Local PostgreSQL 16 container (port 5433)
 ├── docs/
 │   └── ARCHITECTURE.md      # System design, 13-table schema, state machines & API map
-├── backend/                 # Modular FastAPI application (added in Phase 2)
-└── frontend/                # React + Vite + Tailwind UI (added in Phase 2)
+├── backend/                 # Modular FastAPI application (app/, tests/, requirements.txt)
+└── frontend/                # React + Vite + Tailwind Obsidian & Jade-Amber UI
 ```
+
+## Local Development Setup
+
+### 1. Start PostgreSQL (Docker Compose — Port 5433)
+```powershell
+docker compose up -d
+```
+*(Uses port `5433` on the host so it never conflicts with any local PostgreSQL installation on port `5432`.)*
+
+### 2. Run Backend (FastAPI)
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+API docs: `http://127.0.0.1:8000/docs` • Health check: `http://127.0.0.1:8000/api/v1/health`
+
+### 3. Run Frontend (React + Vite)
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+App URL: `http://localhost:5173`
 
 For full architecture diagrams, database relationships, state machines, and deployment architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -60,7 +88,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 ## Development Roadmap (18 Phases)
 
 - [x] **Phase 1:** Project planning, architecture, design system & repository foundation
-- [ ] **Phase 2:** Frontend (Vite + React + Tailwind) & Backend (FastAPI + Docker PostgreSQL) setup
+- [x] **Phase 2:** Frontend (Vite + React + Tailwind) & Backend (FastAPI + Docker PostgreSQL) setup
 - [ ] **Phase 3:** PostgreSQL database design (13 normalized tables + Alembic migrations + seed)
 - [ ] **Phase 4:** Authentication (JWT + password hashing) & Role-Based Access Control
 - [ ] **Phase 5:** Admin dashboard & Student management

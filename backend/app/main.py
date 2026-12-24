@@ -1,0 +1,56 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import settings
+from app.database import check_db_connection
+from app.routes.health import router as health_router
+from app.utils.logger import setup_logging
+
+logger = setup_logging(debug=settings.DEBUG)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    connected, info = check_db_connection()
+    if connected:
+        logger.info("PostgreSQL connected: %s", info.split(",")[0])
+    else:
+        logger.warning("PostgreSQL not reachable at startup: %s", info)
+    yield
+    logger.info("QUIZZHUB API shutting down cleanly.")
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(health_router, prefix=settings.API_V1_PREFIX)
+
+    @app.get("/", tags=["Root"])
+    def root():
+        return {
+            "application": settings.APP_NAME,
+            "version": settings.APP_VERSION,
+            "docs": "/docs",
+            "health": f"{settings.API_V1_PREFIX}/health",
+        }
+
+    return app
+
+
+app = create_app()
