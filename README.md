@@ -61,16 +61,22 @@ docker compose up -d
 ```
 *(Uses port `5433` on the host so it never conflicts with any local PostgreSQL installation on port `5432`.)*
 
-### 2. Run Backend (FastAPI)
+### 2. Run Backend (FastAPI) & Database Migrations
 ```powershell
 cd backend
 python -m venv venv
 .\venv\Scripts\activate
 pip install -r requirements.txt
 Copy-Item .env.example .env
+alembic upgrade head
+python -m app.utils.seed
 uvicorn app.main:app --reload --port 8000
 ```
 API docs: `http://127.0.0.1:8000/docs` • Health check: `http://127.0.0.1:8000/api/v1/health`
+
+**Default Seed Accounts (Local Development Only):**
+- **Admin:** `admin@quizzhub.edu` / `Admin@1234`
+- **Sample Students:** `ayesha.khan@quizzhub.edu` & `bilal.ahmed@quizzhub.edu` / `Student@1234`
 
 ### 3. Run Frontend (React + Vite)
 ```powershell
@@ -89,7 +95,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 
 - [x] **Phase 1:** Project planning, architecture, design system & repository foundation
 - [x] **Phase 2:** Frontend (Vite + React + Tailwind) & Backend (FastAPI + Docker PostgreSQL) setup
-- [ ] **Phase 3:** PostgreSQL database design (13 normalized tables + Alembic migrations + seed)
+- [x] **Phase 3:** PostgreSQL database design (13 normalized tables + Alembic migrations + seed)
 - [ ] **Phase 4:** Authentication (JWT + password hashing) & Role-Based Access Control
 - [ ] **Phase 5:** Admin dashboard & Student management
 - [ ] **Phase 6:** Manual quiz creation (MCQ, True/False, Multiple Select)

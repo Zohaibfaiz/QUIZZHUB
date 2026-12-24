@@ -1,0 +1,6 @@
+Generic single-database Alembic migration configuration for QUIZZHUB PostgreSQL.
+
+Common commands (from backend/):
+  .\venv\Scripts\alembic.exe revision --autogenerate -m "describe_change"
+  .\venv\Scripts\alembic.exe upgrade head
+  .\venv\Scripts\alembic.exe downgrade -1
