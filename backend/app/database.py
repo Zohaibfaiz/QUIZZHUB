@@ -1,5 +1,8 @@
+import os
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import settings
 
@@ -20,15 +23,24 @@ def _normalize_database_url(url: str) -> str:
 _db_url = _normalize_database_url(settings.DATABASE_URL)
 _connect_args = {"connect_timeout": 15} if _db_url.startswith("postgresql") else {}
 
-engine = create_engine(
-    _db_url,
-    pool_pre_ping=True,
-    pool_recycle=300,
-    pool_size=10,
-    max_overflow=20,
-    connect_args=_connect_args,
-    echo=False,
-)
+if os.getenv("VERCEL"):
+    # Serverless lambdas should delegate pooling to Neon PgBouncer via NullPool
+    engine = create_engine(
+        _db_url,
+        poolclass=NullPool,
+        connect_args=_connect_args,
+        echo=False,
+    )
+else:
+    engine = create_engine(
+        _db_url,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        pool_size=10,
+        max_overflow=20,
+        connect_args=_connect_args,
+        echo=False,
+    )
 
 SessionLocal = sessionmaker(
     autocommit=False,

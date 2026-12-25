@@ -1,11 +1,12 @@
 """Excel (.xlsx) and CSV (.csv) quiz question parser with strict row-level validation."""
 
+import csv
 from decimal import Decimal, InvalidOperation
 import io
 import re
 
 from fastapi import HTTPException, status
-import pandas as pd
+from openpyxl import load_workbook
 
 from app.schemas.imports import (
     ImportPreviewQuestion,
@@ -36,15 +37,43 @@ TYPE_ALIASES = {
 }
 
 
-def _clean_cell(value) -> str:
-    if value is None or pd.isna(value):
+def _clean_cell(value: object) -> str:
+    if value is None:
         return ""
     text = str(value).strip()
     return "" if text.lower() == "nan" else text
 
 
 def _normalize_header(col_name: object) -> str:
-    return re.sub(r"[\s\-]+", "_", str(col_name).strip().lower())
+    return re.sub(r"[\s\-]+", "_", str(col_name or "").strip().lower())
+
+
+def _extract_rows(file_format: str, content: bytes) -> tuple[list[str], list[tuple[int, list[object]]]]:
+    """Return normalized header list and (1-based excel row number, raw cells) pairs."""
+    if file_format == "xlsx":
+        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        try:
+            ws = wb.active
+            if ws is None:
+                return [], []
+            raw_rows = list(ws.iter_rows(values_only=True))
+        finally:
+            wb.close()
+        if not raw_rows:
+            return [], []
+        headers = [_normalize_header(c) for c in raw_rows[0]]
+        data_rows = [(idx + 2, list(r)) for idx, r in enumerate(raw_rows[1:])]
+        return headers, data_rows
+
+    # CSV parsing (UTF-8 with BOM support)
+    text = content.decode("utf-8-sig")
+    reader = csv.reader(io.StringIO(text))
+    raw_rows = list(reader)
+    if not raw_rows:
+        return [], []
+    headers = [_normalize_header(c) for c in raw_rows[0]]
+    data_rows = [(idx + 2, list(r)) for idx, r in enumerate(raw_rows[1:])]
+    return headers, data_rows
 
 
 def parse_and_validate_upload(filename: str, content: bytes) -> ImportPreviewResponse:
@@ -73,24 +102,21 @@ def parse_and_validate_upload(filename: str, content: bytes) -> ImportPreviewRes
         )
 
     try:
-        if file_format == "xlsx":
-            df = pd.read_excel(io.BytesIO(content), engine="openpyxl", dtype=str)
-        else:
-            df = pd.read_csv(io.BytesIO(content), encoding="utf-8-sig", dtype=str)
+        headers, data_rows = _extract_rows(file_format, content)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unable to read {file_format.upper()} file: {exc}",
         ) from exc
 
-    if df.empty and len(df.columns) == 0:
+    non_empty_headers = [h for h in headers if h]
+    if not non_empty_headers:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded spreadsheet contains no columns or rows.",
         )
 
-    df.columns = [_normalize_header(col) for col in df.columns]
-    missing_cols = sorted(REQUIRED_COLUMNS - set(df.columns))
+    missing_cols = sorted(REQUIRED_COLUMNS - set(headers))
     if missing_cols:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -101,21 +127,18 @@ def parse_and_validate_upload(filename: str, content: bytes) -> ImportPreviewRes
             ),
         )
 
-    # Drop completely blank rows (common at bottom of Excel sheets)
-    df = df.dropna(how="all")
-    if df.empty:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No question rows found in the uploaded file.",
-        )
-
     valid_questions: list[ImportPreviewQuestion] = []
     errors: list[ImportRowError] = []
     total_rows = 0
 
-    for df_idx, row in df.iterrows():
-        excel_row_num = int(df_idx) + 2  # Header is row 1
-        row_values = {col: _clean_cell(row.get(col)) for col in df.columns}
+    for excel_row_num, raw_cells in data_rows:
+        row_values: dict[str, str] = {}
+        for col_idx, col_name in enumerate(headers):
+            if not col_name:
+                continue
+            cell_val = raw_cells[col_idx] if col_idx < len(raw_cells) else None
+            row_values[col_name] = _clean_cell(cell_val)
+
         if not any(row_values.values()):
             continue
 
@@ -178,11 +201,6 @@ def parse_and_validate_upload(filename: str, content: bytes) -> ImportPreviewRes
             if val:
                 letter_to_text[letter] = val
                 ordered_options.append((letter, val))
-
-        if q_type == "true_false" and not ordered_options:
-            # Allow True/False rows even if option_a/option_b left blank? No, template requires them,
-            # but check strict 2 options if provided.
-            pass
 
         if q_type == "true_false":
             if len(ordered_options) != 2:
@@ -284,6 +302,12 @@ def parse_and_validate_upload(filename: str, content: bytes) -> ImportPreviewRes
                     for idx, (_, opt_text) in enumerate(ordered_options)
                 ],
             )
+        )
+
+    if total_rows == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No question rows found in the uploaded file.",
         )
 
     invalid_row_nums = {err.row_number for err in errors}

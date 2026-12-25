@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect
 
 from app.config import settings
-from app.database import check_db_connection
+from app.database import Base, SessionLocal, check_db_connection, engine
 from app.routes.admin_ai import router as admin_ai_router
 from app.routes.admin_analytics import router as admin_analytics_router
 from app.routes.admin_dashboard import router as admin_dashboard_router
@@ -25,8 +27,29 @@ from app.utils.logger import setup_logging
 logger = setup_logging(debug=settings.DEBUG)
 
 
+def _ensure_serverless_db_ready() -> None:
+    """Idempotently create tables and seed initial accounts when running on serverless platforms."""
+    import app.models  # noqa: F401
+    from app.utils.seed import seed_database
+
+    try:
+        existing_tables = set(inspect(engine).get_table_names())
+        if "users" not in existing_tables:
+            logger.info("Bootstrapping PostgreSQL schema for fresh serverless deployment...")
+            Base.metadata.create_all(bind=engine)
+            db = SessionLocal()
+            try:
+                summary = seed_database(db)
+                logger.info("Serverless initial seed completed: %s", summary)
+            finally:
+                db.close()
+    except Exception:
+        logger.exception("Serverless DB bootstrap check failed.")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    is_serverless = bool(os.getenv("VERCEL"))
     if settings.ENVIRONMENT.lower() == "production" and settings.JWT_SECRET_KEY.startswith("change-me"):
         logger.critical(
             "SECURITY WARNING: JWT_SECRET_KEY is using a placeholder value in production! "
@@ -35,12 +58,15 @@ async def lifespan(_: FastAPI):
     connected, info = check_db_connection()
     if connected:
         logger.info("PostgreSQL connected: %s", info.split(",")[0])
-        if settings.ENVIRONMENT != "test":
+        if is_serverless:
+            _ensure_serverless_db_ready()
+        elif settings.ENVIRONMENT != "test":
             start_scheduler()
     else:
         logger.warning("PostgreSQL not reachable at startup: %s", info)
     yield
-    stop_scheduler()
+    if not is_serverless:
+        stop_scheduler()
     logger.info("QUIZZHUB API shutting down cleanly.")
 
 
