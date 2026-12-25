@@ -27,6 +27,11 @@ logger = setup_logging(debug=settings.DEBUG)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.ENVIRONMENT.lower() == "production" and settings.JWT_SECRET_KEY.startswith("change-me"):
+        logger.critical(
+            "SECURITY WARNING: JWT_SECRET_KEY is using a placeholder value in production! "
+            "Set a strong 64-character random secret immediately."
+        )
     connected, info = check_db_connection()
     if connected:
         logger.info("PostgreSQL connected: %s", info.split(",")[0])

@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables / backend/.env."""
 
     APP_NAME: str = "QUIZZHUB — AI-Based Quiz Management & Examination System"
-    APP_VERSION: str = "0.2.0"
+    APP_VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     API_V1_PREFIX: str = "/api/v1"

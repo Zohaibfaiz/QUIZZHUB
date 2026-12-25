@@ -391,9 +391,9 @@ export default function StudentDashboardPage() {
                       <span className="font-semibold">Your explanation:</span> {req.student_explanation}
                     </p>
                   )}
-                  {req.admin_message && (
+                  {req.admin_response && (
                     <p className="mt-1.5 rounded-xl bg-alabaster-50 px-3 py-2 text-xs text-obsidian-800 dark:bg-obsidian-800/70 dark:text-alabaster-200">
-                      <span className="font-semibold">Admin response:</span> {req.admin_message}
+                      <span className="font-semibold">Admin response:</span> {req.admin_response}
                     </p>
                   )}
                 </div>

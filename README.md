@@ -1,29 +1,31 @@
 # QUIZZHUB — AI-Based Quiz Management & Examination System
 
-A production-ready, full-stack online examination and quiz management platform engineered with **React**, **FastAPI**, **PostgreSQL**, and **Google Gemini AI**.
+**Release `v1.0.0`** • Full-Stack Production Application (**18 / 18 Phases Complete**)
 
-Designed with a distinctive **Obsidian & Jade-Amber** editorial UI, strict backend-enforced role-based access control, tamper-resistant server timers, practical exam monitoring, and an exact-state **Suspension → Reapproval → Resume** workflow.
+A modern, responsive, full-stack online examination and quiz management platform engineered with **React 18**, **FastAPI**, **PostgreSQL 16**, and **Google Gemini AI**.
+
+Designed with a signature **Obsidian & Jade-Amber** editorial UI (Light & Dark modes), strict backend-enforced role-based access control, tamper-resistant server timers, practical exam proctoring, automated evaluation, live notifications, and an exact-state **Suspension → Reapproval → Resume** workflow.
 
 ---
 
 ## Key Capabilities
 
 ### Admin & Examination Control
-- **Secure Role-Based Portal:** Admin-provisioned student accounts (no public student signup), JWT authentication, and backend-enforced RBAC.
+- **Secure Role-Based Portal:** Admin-provisioned student accounts (no public student signup), JWT authentication, bcrypt hashing, and backend-enforced RBAC.
 - **3 Quiz Creation Workflows:**
   1. **Manual Builder:** MCQ, True/False, and Multiple Select questions with marks, ordering, and optional explanations.
-  2. **Excel / CSV Import:** Downloadable sample template, row/column validation with clear error reports, and editable preview before saving.
-  3. **AI-Assisted Generation:** Powered by Google Gemini (`gemini-2.5-flash`) with strict JSON schema validation and mandatory Admin review before saving or publishing.
-- **Configuration, Scheduling & Automation:** Draft/Scheduled/Published/Active/Completed/Expired/Archived lifecycle with automated background transitions, randomization, negative marking, back-navigation toggle, and result visibility control.
-- **Live Monitoring & Warnings:** View active exam attempts, suspicious activity logs (tab switches, fullscreen exits, focus loss, copy/paste attempts), and issue manual or rule-based warnings (Low / Medium / High).
-- **Suspension & Exact-Point Resume:** Review student reapproval requests with full activity history, saved answers, and remaining time; approving resumes the *exact same attempt* without resetting answers, position, or remaining seconds.
-- **Evaluation, Analytics & Exports:** Automatic objective grading, quiz/student/question-wise analytics charts, controlled result release, and Excel/CSV exports.
+  2. **Excel / CSV Import:** Downloadable `.xlsx`/`.csv` sample templates, row/column validation with detailed error reporting (never imports invalid rows silently), and editable preview before saving.
+  3. **AI-Assisted Generation:** Powered by Google Gemini (`gemini-2.5-flash`) with strict JSON schema validation, backend-only API key protection, and a mandatory Admin review gate (never auto-published).
+- **Configuration, Scheduling & Automation:** Draft / Scheduled / Published / Active / Completed / Expired / Archived lifecycle managed by `APScheduler`, randomization snapshots, negative marking, back-navigation control, and result visibility gating.
+- **Live Monitoring & Independent Warnings:** Track active attempts, inspect suspicious browser events (tab switches, fullscreen exits, focus loss, copy/paste attempts), disqualify attempts while preserving audit logs, and issue Low / Medium / High warnings.
+- **Suspension & Exact-Point Resume:** Review student reapproval requests with full security history, saved answers, and remaining seconds; approving keeps the timer paused until the student resumes the *exact same attempt* without losing answers, question position, or remaining time.
+- **Evaluation, Analytics, Exports & Live Notifications:** Automatic objective grading, quiz/student/question-level item accuracy analytics charts, controlled result release, Excel/CSV exports, and real-time in-app notifications.
 
 ### Student Experience
-- Distraction-free examination interface with question palette, answered/unanswered indicators, and confirmation safeguards.
-- **Backend-Controlled Timer:** Survives page refreshes and prevents client-side time tampering; auto-submits when time expires.
-- **Automatic Answer Saving:** Real-time persistence on option selection with refresh recovery and duplicate-submission protection.
-- Transparent access to assigned/upcoming quizzes, released results, issued warnings, and reapproval request tracking.
+- Distraction-free examination room with question navigation palette, answered/unanswered indicators, and safe submission confirmation.
+- **Backend-Controlled Timer:** Validated authoritatively on the server; survives page refreshes, prevents frontend tampering, and auto-submits when time expires.
+- **Automatic Answer Saving:** Real-time persistence on option selection with offline retry queue, refresh recovery, and idempotent duplicate-submission protection.
+- Transparent dashboard for assigned/upcoming quizzes, released scorecards with explanations, issued warnings (with acknowledgment), reapproval request tracking, and live notifications.
 
 > **Security Transparency Note:** Browser-based proctoring events (tab switches, fullscreen exits, focus loss, copy/paste attempts) are recorded strictly as *indicators of suspicious activity* for human review — not definitive proof of misconduct, and screenshot prevention is never misrepresented as guaranteed.
 
@@ -33,12 +35,12 @@ Designed with a distinctive **Obsidian & Jade-Amber** editorial UI, strict backe
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18 (Vite), Tailwind CSS, React Router v6, Axios, Recharts, Framer Motion, Lucide Icons |
-| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, APScheduler |
-| **Database** | PostgreSQL 16 (Docker Compose locally; Neon / Supabase / Render for live deployment) |
-| **AI Service** | Google Gemini API (`google-genai`, `gemini-2.5-flash` with Structured JSON Outputs) |
+| **Frontend** | React 18 (Vite 6, code-split chunks), Tailwind CSS, React Router v6, Axios, Recharts, Framer Motion, Lucide Icons |
+| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, PyJWT, Bcrypt, APScheduler |
+| **Database** | PostgreSQL 16 (Docker Compose locally; Render / Neon / Supabase in production) |
+| **AI Service** | Google Gemini API (`google-genai`, `gemini-2.5-flash` Structured JSON Outputs) |
 | **File Processing** | Pandas, OpenPyXL |
-| **Testing** | Pytest, HTTPX |
+| **Testing** | Pytest + HTTPX (39 automated unit, integration & end-to-end tests) |
 
 ---
 
@@ -47,11 +49,21 @@ Designed with a distinctive **Obsidian & Jade-Amber** editorial UI, strict backe
 ```text
 Quizz/
 ├── docker-compose.yml       # Local PostgreSQL 16 container (port 5433)
+├── render.yaml              # Render Infrastructure-as-Code deployment blueprint
 ├── docs/
-│   └── ARCHITECTURE.md      # System design, 13-table schema, state machines & API map
-├── backend/                 # Modular FastAPI application (app/, tests/, requirements.txt)
-└── frontend/                # React + Vite + Tailwind Obsidian & Jade-Amber UI
+│   ├── ARCHITECTURE.md      # System design, state machines & API map
+│   ├── DATABASE_SCHEMA.md   # All 13 normalized PostgreSQL tables & indexes
+│   └── DEPLOYMENT.md        # Live deployment guide (Render + Vercel + Managed Postgres)
+├── backend/
+│   ├── Dockerfile           # Production FastAPI + Alembic container
+│   ├── app/                 # Modular routes, services, models, schemas, ai, imports, utils
+│   └── tests/               # Full Pytest & E2E integration suite
+└── frontend/
+    ├── vercel.json          # Vercel SPA rewrite & security headers
+    └── src/                 # Obsidian & Jade-Amber React UI
 ```
+
+---
 
 ## Local Development Setup
 
@@ -59,7 +71,7 @@ Quizz/
 ```powershell
 docker compose up -d
 ```
-*(Uses port `5433` on the host so it never conflicts with any local PostgreSQL installation on port `5432`.)*
+*(Mapped to host port `5433` so it never conflicts with any local PostgreSQL service on `5432`.)*
 
 ### 2. Run Backend (FastAPI) & Database Migrations
 ```powershell
@@ -72,9 +84,10 @@ alembic upgrade head
 python -m app.utils.seed
 uvicorn app.main:app --reload --port 8000
 ```
-API docs: `http://127.0.0.1:8000/docs` • Health check: `http://127.0.0.1:8000/api/v1/health`
+- Swagger API Docs: `http://127.0.0.1:8000/docs`
+- Health Check: `http://127.0.0.1:8000/api/v1/health`
 
-**Default Seed Accounts (Local Development Only):**
+**Default Local Development Seed Accounts:**
 - **Admin:** `admin@quizzhub.edu` / `Admin@1234`
 - **Sample Students:** `ayesha.khan@quizzhub.edu` & `bilal.ahmed@quizzhub.edu` / `Student@1234`
 
@@ -85,13 +98,31 @@ npm install
 Copy-Item .env.example .env
 npm run dev
 ```
-App URL: `http://localhost:5173`
+- App URL: `http://localhost:5173`
 
-For full architecture diagrams, database relationships, state machines, and deployment architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+### 4. Run Automated Tests & Production Build
+```powershell
+# Backend full test suite (unit + integration + E2E)
+cd backend
+.\venv\Scripts\pytest.exe -v
+
+# Frontend production bundle
+cd ..\frontend
+npm run build
+```
 
 ---
 
-## Development Roadmap (18 Phases)
+## Live Cloud Deployment
+
+Ready for one-click deployment using:
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Complete Render + Vercel + Managed PostgreSQL walkthrough
+- [render.yaml](render.yaml) & [backend/Dockerfile](backend/Dockerfile) — Backend + Database container setup
+- [frontend/vercel.json](frontend/vercel.json) — Frontend SPA routing & security headers
+
+---
+
+## Development Roadmap (18 / 18 Phases Completed)
 
 - [x] **Phase 1:** Project planning, architecture, design system & repository foundation
 - [x] **Phase 2:** Frontend (Vite + React + Tailwind) & Backend (FastAPI + Docker PostgreSQL) setup
@@ -110,4 +141,4 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 15:** Automatic evaluation, result visibility & Excel/CSV export
 - [x] **Phase 16:** Analytics & performance reports
 - [x] **Phase 17:** Notifications, animations & final UI polish
-- [ ] **Phase 18:** End-to-end testing, debugging & live deployment preparation
+- [x] **Phase 18:** End-to-end testing, debugging & live deployment preparation
