@@ -176,13 +176,18 @@ export default function QuizzesPage() {
             <FileSpreadsheet className="h-4 w-4" />
             Import Excel / CSV
           </button>
-          <span
-            title="Unlocks in Phase 8"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amberburn-500/30 bg-amberburn-50 px-3.5 py-2.5 text-xs font-semibold text-amberburn-700 opacity-80 dark:bg-amberburn-500/10 dark:text-amberburn-400"
+          <button
+            type="button"
+            onClick={() => {
+              setForm(INITIAL_QUIZ_FORM);
+              setFormError('');
+              setCreateOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amberburn-500/40 bg-amberburn-50 px-3.5 py-2.5 text-xs font-semibold text-amberburn-700 transition hover:bg-amberburn-100 dark:bg-amberburn-500/15 dark:text-amberburn-400"
           >
             <BrainCircuit className="h-4 w-4" />
-            AI Generator (Ph 8)
-          </span>
+            AI Generator
+          </button>
         </div>
       </div>
 

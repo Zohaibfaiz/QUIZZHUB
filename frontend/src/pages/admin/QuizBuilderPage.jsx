@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BrainCircuit,
   Check,
   CheckCircle2,
   CheckSquare,
@@ -28,6 +29,7 @@ import {
   updateQuizQuestion,
 } from '../../api/quizzes';
 import { useToast } from '../../context/ToastContext';
+import AIGeneratorPanel from './AIGeneratorPanel';
 import ExcelImportPanel from './ExcelImportPanel';
 
 const TYPE_META = {
@@ -414,9 +416,18 @@ export default function QuizBuilderPage() {
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Excel / CSV Import
           </button>
-          <span className="inline-flex items-center rounded-xl border border-obsidian-700 px-3.5 py-2 text-xs font-medium text-alabaster-300/60">
-            AI Generator · Ph 8
-          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ai')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === 'ai'
+                ? 'bg-amberburn-600 text-white shadow-glowAmber'
+                : 'bg-obsidian-800 text-alabaster-300 hover:text-white'
+            }`}
+          >
+            <BrainCircuit className="h-3.5 w-3.5" />
+            AI Generator
+          </button>
           <span className="inline-flex items-center rounded-xl border border-obsidian-700 px-3.5 py-2 text-xs font-medium text-alabaster-300/60">
             Assign &amp; Publish · Ph 9
           </span>
@@ -732,7 +743,19 @@ export default function QuizBuilderPage() {
         />
       )}
 
-      {/* TAB 3: Quiz Settings & Metadata */}
+      {/* TAB 3: AI Quiz Generator (Gemini + Mandatory Review Gate) */}
+      {activeTab === 'ai' && (
+        <AIGeneratorPanel
+          quizId={quizId}
+          defaultSubject={quiz.subject}
+          onApproved={async () => {
+            await loadQuiz();
+            setActiveTab('questions');
+          }}
+        />
+      )}
+
+      {/* TAB 4: Quiz Settings & Metadata */}
       {activeTab === 'settings' && settingsForm && (
         <form
           onSubmit={handleSaveSettings}
