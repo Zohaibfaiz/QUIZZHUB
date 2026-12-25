@@ -58,6 +58,7 @@ class StudentWarningSummary(BaseModel):
     severity: str
     message: str
     is_system_generated: bool
+    is_acknowledged: bool = False
     created_at: datetime
 
 

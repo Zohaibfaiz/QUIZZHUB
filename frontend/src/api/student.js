@@ -71,3 +71,8 @@ export const fetchMyReapprovals = async () => {
   const { data } = await apiClient.get('/student/reapprovals');
   return data;
 };
+
+export const acknowledgeWarning = async (warningId) => {
+  const { data } = await apiClient.patch(`/student/warnings/${warningId}/acknowledge`);
+  return data;
+};

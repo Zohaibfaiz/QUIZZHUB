@@ -35,6 +35,7 @@ from app.services.student_exam_service import (
     sync_attempt_timer,
     update_attempt_position,
 )
+from app.services.warning_service import acknowledge_student_warning
 
 router = APIRouter(prefix="/student", tags=["Student Portal & Exam Delivery"])
 
@@ -191,3 +192,15 @@ def resume_attempt(
     db: Session = Depends(get_db),
 ) -> ExamSessionResponse:
     return resume_approved_attempt(db, student, attempt_id)
+
+
+@router.patch(
+    "/warnings/{warning_id}/acknowledge",
+    summary="Acknowledge a warning issued to the current student",
+)
+def ack_warning(
+    warning_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> dict[str, int | bool]:
+    return acknowledge_student_warning(db, student, warning_id)

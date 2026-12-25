@@ -15,7 +15,7 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
-import { fetchStudentDashboard, startQuizAttempt } from '../../api/student';
+import { acknowledgeWarning, fetchStudentDashboard, startQuizAttempt } from '../../api/student';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -415,6 +415,29 @@ export default function StudentDashboardPage() {
                   <p className="mt-2 text-xs leading-relaxed text-obsidian-900 dark:text-alabaster-100">
                     {w.message}
                   </p>
+                  <div className="mt-2.5 flex justify-end">
+                    {w.is_acknowledged ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-jade-700 dark:text-jade-400">
+                        <CheckCircle2 className="h-3 w-3" /> Acknowledged
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await acknowledgeWarning(w.id);
+                            showToast('Warning acknowledged.', 'info');
+                            await loadDashboard();
+                          } catch {
+                            showToast('Failed to acknowledge warning.', 'error');
+                          }
+                        }}
+                        className="rounded-lg border border-alabaster-300 px-2.5 py-1 text-[10px] font-bold text-obsidian-800 hover:border-jade-600 hover:text-jade-700 dark:border-obsidian-700 dark:text-alabaster-200"
+                      >
+                        Acknowledge
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

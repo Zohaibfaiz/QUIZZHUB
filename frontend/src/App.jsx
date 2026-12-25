@@ -12,6 +12,7 @@ import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
 import ReapprovalsPage from './pages/admin/ReapprovalsPage';
 import StudentsPage from './pages/admin/StudentsPage';
+import WarningsPage from './pages/admin/WarningsPage';
 import LoginPage from './pages/auth/LoginPage';
 import ExamRoomPage from './pages/student/ExamRoomPage';
 import StudentDashboardPage from './pages/student/StudentDashboardPage';
@@ -50,16 +51,7 @@ export default function App() {
                 <Route path="quizzes/:quizId/builder" element={<QuizBuilderPage />} />
                 <Route path="monitoring" element={<LiveMonitorPage />} />
                 <Route path="reapprovals" element={<ReapprovalsPage />} />
-                <Route
-                  path="warnings"
-                  element={
-                    <AdminComingSoonPage
-                      title="Warning Management"
-                      phase="Phase 14"
-                      description="Issue manual Low/Medium/High warnings to students and audit warning history."
-                    />
-                  }
-                />
+                <Route path="warnings" element={<WarningsPage />} />
                 <Route
                   path="results"
                   element={

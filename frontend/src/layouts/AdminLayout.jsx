@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { to: '/admin/quizzes', label: 'Quizzes', icon: ClipboardList, live: true },
   { to: '/admin/monitoring', label: 'Live Monitor', icon: Activity, live: true },
   { to: '/admin/reapprovals', label: 'Reapprovals', icon: ShieldAlert, live: true },
-  { to: '/admin/warnings', label: 'Warnings', icon: AlertTriangle, phase: 'Ph 14' },
+  { to: '/admin/warnings', label: 'Warnings', icon: AlertTriangle, live: true },
   { to: '/admin/results', label: 'Results', icon: Award, phase: 'Ph 15' },
   { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, phase: 'Ph 16' },
 ];

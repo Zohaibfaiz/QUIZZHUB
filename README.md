@@ -106,7 +106,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 11:** Automatic answer saving, backend-controlled timer & safe submission
 - [x] **Phase 12:** Quiz security monitoring & suspicious activity tracking
 - [x] **Phase 13:** Automatic suspension, reapproval workflow & exact-point resume
-- [ ] **Phase 14:** Independent admin warning management
+- [x] **Phase 14:** Independent admin warning management
 - [ ] **Phase 15:** Automatic evaluation, result visibility & Excel/CSV export
 - [ ] **Phase 16:** Analytics & performance reports
 - [ ] **Phase 17:** Notifications, animations & final UI polish
