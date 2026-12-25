@@ -4,13 +4,15 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import AdminLayout from './layouts/AdminLayout';
+import StudentLayout from './layouts/StudentLayout';
 import AdminComingSoonPage from './pages/admin/AdminComingSoonPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
 import StudentsPage from './pages/admin/StudentsPage';
 import LoginPage from './pages/auth/LoginPage';
-import StudentDashboardShell from './pages/student/StudentDashboardShell';
+import ExamRoomPage from './pages/student/ExamRoomPage';
+import StudentDashboardPage from './pages/student/StudentDashboardPage';
 import SystemStatusPage from './pages/SystemStatusPage';
 
 function RootRedirect() {
@@ -97,10 +99,22 @@ export default function App() {
               </Route>
 
               <Route
-                path="/student/*"
+                path="/student"
                 element={
                   <ProtectedRoute allowedRoles={['student']}>
-                    <StudentDashboardShell />
+                    <StudentLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<Navigate to="/student/dashboard" replace />} />
+                <Route path="dashboard" element={<StudentDashboardPage />} />
+              </Route>
+
+              <Route
+                path="/student/exam/:attemptId"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <ExamRoomPage />
                   </ProtectedRoute>
                 }
               />

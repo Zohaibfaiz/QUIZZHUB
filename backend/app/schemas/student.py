@@ -1,0 +1,121 @@
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict
+
+from app.schemas.quiz import QuestionTypeLiteral
+
+
+# ---------- Student Dashboard Schemas ----------
+
+
+class StudentQuizCard(BaseModel):
+    quiz_id: int
+    title: str
+    subject: str
+    description: str | None = None
+    duration_minutes: int
+    total_marks: Decimal
+    passing_marks: Decimal
+    questions_count: int
+    max_attempts: int
+    attempts_used: int
+    negative_marking: bool
+    negative_mark_value: Decimal
+    allow_back_navigation: bool
+    require_fullscreen: bool
+    status: str
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    # Active/resumable/suspended attempt pointers
+    active_attempt_id: int | None = None
+    active_attempt_status: str | None = None
+    can_start: bool = False
+
+
+class StudentHistoryItem(BaseModel):
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    subject: str
+    attempt_number: int
+    status: str
+    started_at: datetime
+    submitted_at: datetime | None = None
+    result_visible: bool
+    obtained_marks: Decimal | None = None
+    total_marks: Decimal | None = None
+    percentage: Decimal | None = None
+    is_passed: bool | None = None
+
+
+class StudentWarningSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    quiz_id: int | None = None
+    attempt_id: int | None = None
+    severity: str
+    message: str
+    is_system_generated: bool
+    created_at: datetime
+
+
+class StudentDashboardResponse(BaseModel):
+    available_quizzes: list[StudentQuizCard]
+    upcoming_quizzes: list[StudentQuizCard]
+    quiz_history: list[StudentHistoryItem]
+    warnings: list[StudentWarningSummary]
+    unread_notifications_count: int
+    stats: dict[str, int]
+
+
+# ---------- Sanitized Exam Session Schemas (NEVER exposes is_correct!) ----------
+
+
+class ExamOptionPublic(BaseModel):
+    id: int
+    option_text: str
+    order_index: int
+
+
+class ExamQuestionPublic(BaseModel):
+    id: int
+    question_type: QuestionTypeLiteral
+    statement: str
+    marks: Decimal
+    options: list[ExamOptionPublic]
+
+
+class ExamSecurityConfig(BaseModel):
+    require_fullscreen: bool
+    detect_tab_switch: bool
+    restrict_copy_paste: bool
+    warning_threshold: int
+    suspension_threshold: int
+
+
+class ExamSessionResponse(BaseModel):
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    subject: str
+    description: str | None = None
+    duration_minutes: int
+    total_marks: Decimal
+    passing_marks: Decimal
+    allow_back_navigation: bool
+    auto_submit: bool
+    negative_marking: bool
+    negative_mark_value: Decimal
+    attempt_number: int
+    status: str
+    started_at: datetime
+    remaining_seconds: int
+    current_question_index: int
+    suspicious_event_count: int
+    suspension_reason: str | None = None
+    server_time_utc: datetime
+    security: ExamSecurityConfig
+    questions: list[ExamQuestionPublic]
+    saved_answers: dict[str, list[int]]
