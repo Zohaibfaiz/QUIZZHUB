@@ -96,7 +96,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 1:** Project planning, architecture, design system & repository foundation
 - [x] **Phase 2:** Frontend (Vite + React + Tailwind) & Backend (FastAPI + Docker PostgreSQL) setup
 - [x] **Phase 3:** PostgreSQL database design (13 normalized tables + Alembic migrations + seed)
-- [ ] **Phase 4:** Authentication (JWT + password hashing) & Role-Based Access Control
+- [x] **Phase 4:** Authentication (JWT + password hashing) & Role-Based Access Control
 - [ ] **Phase 5:** Admin dashboard & Student management
 - [ ] **Phase 6:** Manual quiz creation (MCQ, True/False, Multiple Select)
 - [ ] **Phase 7:** Excel/CSV quiz import with template, validation & editable preview
