@@ -30,6 +30,7 @@ import {
   syncAttemptTimer,
 } from '../../api/student';
 import Modal from '../../components/Modal';
+import SuspensionPanel from '../../components/SuspensionPanel';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import useExamMonitor from '../../hooks/useExamMonitor';
@@ -366,7 +367,35 @@ export default function ExamRoomPage() {
     );
   }
 
-  // Non-active attempt states (Submitted / Suspended / Disqualified)
+  // Suspended / Approved-to-Resume / Disqualified dedicated interactive screen
+  if (
+    session.status === 'suspended' ||
+    session.status === 'approved_to_resume' ||
+    session.status === 'disqualified'
+  ) {
+    const savedCount = (session.questions || []).filter(
+      (q) => (answers[String(q.id)] || []).length > 0
+    ).length;
+    return (
+      <SuspensionPanel
+        session={session}
+        answeredCount={savedCount}
+        onResumed={(resumed) => {
+          setSession(resumed);
+          setCurrentIndex(
+            Math.min(
+              Math.max(0, resumed.current_question_index || 0),
+              Math.max(0, (resumed.questions || []).length - 1)
+            )
+          );
+          setAnswers(resumed.saved_answers || {});
+          setRemainingSeconds(resumed.remaining_seconds ?? 0);
+        }}
+      />
+    );
+  }
+
+  // Submitted final receipt screen
   if (session.status !== 'in_progress') {
     const released = submitReceipt?.result_visible ? submitReceipt.result : null;
     return (

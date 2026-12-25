@@ -5,6 +5,11 @@ from app.dependencies.auth import require_student
 from app.dependencies.db import get_db
 from app.models import User
 from app.schemas.monitoring import SecurityEventAckResponse, SecurityEventCreateRequest
+from app.schemas.reapproval import (
+    ReapprovalRequestItem,
+    ReapprovalSubmitRequest,
+    StudentReapprovalStatusResponse,
+)
 from app.schemas.student import (
     ExamSessionResponse,
     SaveAnswerRequest,
@@ -15,6 +20,12 @@ from app.schemas.student import (
     UpdatePositionRequest,
 )
 from app.services.monitoring_service import record_security_event
+from app.services.reapproval_service import (
+    get_student_attempt_reapproval_status,
+    list_student_reapproval_requests,
+    resume_approved_attempt,
+    submit_reapproval_request,
+)
 from app.services.student_exam_service import (
     auto_save_student_answer,
     get_student_attempt_session,
@@ -128,3 +139,55 @@ def log_security_event(
     db: Session = Depends(get_db),
 ) -> SecurityEventAckResponse:
     return record_security_event(db, student, attempt_id, payload)
+
+
+@router.get(
+    "/reapprovals",
+    response_model=list[ReapprovalRequestItem],
+    summary="List all reapproval requests submitted by this student",
+)
+def read_my_reapprovals(
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> list[ReapprovalRequestItem]:
+    return list_student_reapproval_requests(db, student)
+
+
+@router.get(
+    "/attempts/{attempt_id}/reapproval",
+    response_model=StudentReapprovalStatusResponse,
+    summary="Get suspension & reapproval status for a specific attempt",
+)
+def read_attempt_reapproval(
+    attempt_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> StudentReapprovalStatusResponse:
+    return get_student_attempt_reapproval_status(db, student, attempt_id)
+
+
+@router.post(
+    "/attempts/{attempt_id}/reapproval-request",
+    response_model=ReapprovalRequestItem,
+    summary="Submit a reapproval request with optional explanation for a suspended attempt",
+)
+def create_reapproval_request(
+    attempt_id: int,
+    payload: ReapprovalSubmitRequest | None = None,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> ReapprovalRequestItem:
+    return submit_reapproval_request(db, student, attempt_id, payload or ReapprovalSubmitRequest())
+
+
+@router.post(
+    "/attempts/{attempt_id}/resume",
+    response_model=ExamSessionResponse,
+    summary="Resume an admin-approved attempt from exact saved question, answers & remaining seconds",
+)
+def resume_attempt(
+    attempt_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> ExamSessionResponse:
+    return resume_approved_attempt(db, student, attempt_id)

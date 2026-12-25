@@ -10,6 +10,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import LiveMonitorPage from './pages/admin/LiveMonitorPage';
 import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
+import ReapprovalsPage from './pages/admin/ReapprovalsPage';
 import StudentsPage from './pages/admin/StudentsPage';
 import LoginPage from './pages/auth/LoginPage';
 import ExamRoomPage from './pages/student/ExamRoomPage';
@@ -48,16 +49,7 @@ export default function App() {
                 <Route path="quizzes" element={<QuizzesPage />} />
                 <Route path="quizzes/:quizId/builder" element={<QuizBuilderPage />} />
                 <Route path="monitoring" element={<LiveMonitorPage />} />
-                <Route
-                  path="reapprovals"
-                  element={
-                    <AdminComingSoonPage
-                      title="Suspension & Reapproval Queue"
-                      phase="Phase 13"
-                      description="Inspect suspended attempts, review student explanations, and approve exact-point exam resumes or disqualify."
-                    />
-                  }
-                />
+                <Route path="reapprovals" element={<ReapprovalsPage />} />
                 <Route
                   path="warnings"
                   element={

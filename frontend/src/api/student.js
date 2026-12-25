@@ -49,3 +49,25 @@ export const reportSecurityEvent = async (attemptId, { eventType, details, meta 
   });
   return data;
 };
+
+export const fetchAttemptReapproval = async (attemptId) => {
+  const { data } = await apiClient.get(`/student/attempts/${attemptId}/reapproval`);
+  return data;
+};
+
+export const requestAttemptReapproval = async (attemptId, studentExplanation = '') => {
+  const { data } = await apiClient.post(`/student/attempts/${attemptId}/reapproval-request`, {
+    student_explanation: studentExplanation.trim() || null,
+  });
+  return data;
+};
+
+export const resumeApprovedAttempt = async (attemptId) => {
+  const { data } = await apiClient.post(`/student/attempts/${attemptId}/resume`);
+  return data;
+};
+
+export const fetchMyReapprovals = async () => {
+  const { data } = await apiClient.get('/student/reapprovals');
+  return data;
+};
