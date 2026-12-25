@@ -3,7 +3,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from app.config import settings
 from app.database import Base, SessionLocal, check_db_connection, engine
@@ -33,16 +33,23 @@ def _ensure_serverless_db_ready() -> None:
     from app.utils.seed import seed_database
 
     try:
-        existing_tables = set(inspect(engine).get_table_names())
-        if "users" not in existing_tables:
-            logger.info("Bootstrapping PostgreSQL schema for fresh serverless deployment...")
-            Base.metadata.create_all(bind=engine)
-            db = SessionLocal()
+        with engine.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(884210)"))
             try:
-                summary = seed_database(db)
-                logger.info("Serverless initial seed completed: %s", summary)
+                existing_tables = set(inspect(conn).get_table_names())
+                if "users" not in existing_tables:
+                    logger.info("Bootstrapping PostgreSQL schema for fresh serverless deployment...")
+                    Base.metadata.create_all(bind=conn)
+                    conn.commit()
+                    db = SessionLocal()
+                    try:
+                        summary = seed_database(db)
+                        logger.info("Serverless initial seed completed: %s", summary)
+                    finally:
+                        db.close()
             finally:
-                db.close()
+                conn.execute(text("SELECT pg_advisory_unlock(884210)"))
+                conn.commit()
     except Exception:
         logger.exception("Serverless DB bootstrap check failed.")
 
