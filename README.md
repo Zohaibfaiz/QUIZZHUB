@@ -99,7 +99,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 4:** Authentication (JWT + password hashing) & Role-Based Access Control
 - [x] **Phase 5:** Admin dashboard & Student management
 - [x] **Phase 6:** Manual quiz creation (MCQ, True/False, Multiple Select)
-- [ ] **Phase 7:** Excel/CSV quiz import with template, validation & editable preview
+- [x] **Phase 7:** Excel/CSV quiz import with template, validation & editable preview
 - [ ] **Phase 8:** AI-based quiz generation (Gemini Structured Outputs + review gate)
 - [ ] **Phase 9:** Quiz configuration, assignment, scheduling & automated lifecycle scheduler
 - [ ] **Phase 10:** Student dashboard & distraction-free quiz interface

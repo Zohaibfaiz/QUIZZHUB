@@ -9,6 +9,7 @@ import {
   CheckSquare,
   CircleDot,
   Edit3,
+  FileSpreadsheet,
   HelpCircle,
   Loader2,
   Plus,
@@ -27,6 +28,7 @@ import {
   updateQuizQuestion,
 } from '../../api/quizzes';
 import { useToast } from '../../context/ToastContext';
+import ExcelImportPanel from './ExcelImportPanel';
 
 const TYPE_META = {
   mcq: { label: 'MCQ (Single Correct)', short: 'MCQ' },
@@ -400,9 +402,18 @@ export default function QuizBuilderPage() {
             <Settings className="h-3.5 w-3.5" />
             Quiz Details &amp; Rules
           </button>
-          <span className="inline-flex items-center rounded-xl border border-obsidian-700 px-3.5 py-2 text-xs font-medium text-alabaster-300/60">
-            Excel/CSV Import · Ph 7
-          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('import')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === 'import'
+                ? 'bg-jade-600 text-white shadow-glowJade'
+                : 'bg-obsidian-800 text-alabaster-300 hover:text-white'
+            }`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Excel / CSV Import
+          </button>
           <span className="inline-flex items-center rounded-xl border border-obsidian-700 px-3.5 py-2 text-xs font-medium text-alabaster-300/60">
             AI Generator · Ph 8
           </span>
@@ -710,7 +721,18 @@ export default function QuizBuilderPage() {
         </div>
       )}
 
-      {/* TAB 2: Quiz Settings & Metadata */}
+      {/* TAB 2: Excel / CSV Bulk Import */}
+      {activeTab === 'import' && (
+        <ExcelImportPanel
+          quizId={quizId}
+          onCommitted={async () => {
+            await loadQuiz();
+            setActiveTab('questions');
+          }}
+        />
+      )}
+
+      {/* TAB 3: Quiz Settings & Metadata */}
       {activeTab === 'settings' && settingsForm && (
         <form
           onSubmit={handleSaveSettings}

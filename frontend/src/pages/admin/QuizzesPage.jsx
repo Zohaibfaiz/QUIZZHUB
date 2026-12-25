@@ -164,13 +164,18 @@ export default function QuizzesPage() {
             <Plus className="h-4 w-4" />
             New Manual Quiz
           </button>
-          <span
-            title="Unlocks in Phase 7"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-alabaster-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-obsidian-600 opacity-75 dark:border-obsidian-700 dark:bg-obsidian-900 dark:text-alabaster-300"
+          <button
+            type="button"
+            onClick={() => {
+              setForm(INITIAL_QUIZ_FORM);
+              setFormError('');
+              setCreateOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-jade-600/40 bg-jade-50 px-3.5 py-2.5 text-xs font-semibold text-jade-800 transition hover:bg-jade-100 dark:bg-jade-500/15 dark:text-jade-400"
           >
-            <FileSpreadsheet className="h-4 w-4 text-jade-600" />
-            Excel/CSV (Ph 7)
-          </span>
+            <FileSpreadsheet className="h-4 w-4" />
+            Import Excel / CSV
+          </button>
           <span
             title="Unlocks in Phase 8"
             className="inline-flex items-center gap-1.5 rounded-xl border border-amberburn-500/30 bg-amberburn-50 px-3.5 py-2.5 text-xs font-semibold text-amberburn-700 opacity-80 dark:bg-amberburn-500/10 dark:text-amberburn-400"
