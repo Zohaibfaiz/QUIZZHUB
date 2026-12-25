@@ -18,11 +18,12 @@ def _normalize_database_url(url: str) -> str:
 
 
 _db_url = _normalize_database_url(settings.DATABASE_URL)
-_connect_args = {"connect_timeout": 3} if _db_url.startswith("postgresql") else {}
+_connect_args = {"connect_timeout": 15} if _db_url.startswith("postgresql") else {}
 
 engine = create_engine(
     _db_url,
     pool_pre_ping=True,
+    pool_recycle=300,
     pool_size=10,
     max_overflow=20,
     connect_args=_connect_args,
