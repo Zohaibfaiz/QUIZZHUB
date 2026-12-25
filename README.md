@@ -15,7 +15,7 @@ Designed with a signature **Obsidian & Jade-Amber** editorial UI (Light & Dark m
 - **3 Quiz Creation Workflows:**
   1. **Manual Builder:** MCQ, True/False, and Multiple Select questions with marks, ordering, and optional explanations.
   2. **Excel / CSV Import:** Downloadable `.xlsx`/`.csv` sample templates, row/column validation with detailed error reporting (never imports invalid rows silently), and editable preview before saving.
-  3. **AI-Assisted Generation:** Powered by Google Gemini (`gemini-2.5-flash`) with strict JSON schema validation, backend-only API key protection, and a mandatory Admin review gate (never auto-published).
+  3. **AI-Assisted Generation:** Powered by Google Gemini (`gemini-3.5-flash-lite`) with strict JSON schema validation, backend-only API key protection, and a mandatory Admin review gate (never auto-published).
 - **Configuration, Scheduling & Automation:** Draft / Scheduled / Published / Active / Completed / Expired / Archived lifecycle managed by `APScheduler`, randomization snapshots, negative marking, back-navigation control, and result visibility gating.
 - **Live Monitoring & Independent Warnings:** Track active attempts, inspect suspicious browser events (tab switches, fullscreen exits, focus loss, copy/paste attempts), disqualify attempts while preserving audit logs, and issue Low / Medium / High warnings.
 - **Suspension & Exact-Point Resume:** Review student reapproval requests with full security history, saved answers, and remaining seconds; approving keeps the timer paused until the student resumes the *exact same attempt* without losing answers, question position, or remaining time.
@@ -38,7 +38,7 @@ Designed with a signature **Obsidian & Jade-Amber** editorial UI (Light & Dark m
 | **Frontend** | React 18 (Vite 6, code-split chunks), Tailwind CSS, React Router v6, Axios, Recharts, Framer Motion, Lucide Icons |
 | **Backend** | Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, PyJWT, Bcrypt, APScheduler |
 | **Database** | PostgreSQL 16 (Docker Compose locally; Render / Neon / Supabase in production) |
-| **AI Service** | Google Gemini API (`google-genai`, `gemini-2.5-flash` Structured JSON Outputs) |
+| **AI Service** | Google Gemini API (`google-genai`, `gemini-3.5-flash-lite` Structured JSON Outputs) |
 | **File Processing** | Pandas, OpenPyXL |
 | **Testing** | Pytest + HTTPX (39 automated unit, integration & end-to-end tests) |
 
