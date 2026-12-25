@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { fetchCurrentUser, loginRequest, logoutRequest } from '../api/auth';
+import { fetchCurrentUser, loginRequest, logoutRequest, studentSignupRequest } from '../api/auth';
 import { ACCESS_TOKEN_KEY } from '../api/client';
 
 const AuthContext = createContext(null);
@@ -62,6 +62,15 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const registerStudent = async (payload) => {
+    setSessionNotice('');
+    const data = await studentSignupRequest(payload);
+    localStorage.setItem(ACCESS_TOKEN_KEY, data.access_token);
+    setToken(data.access_token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = async () => {
     try {
       if (token) {
@@ -86,6 +95,7 @@ export function AuthProvider({ children }) {
         sessionNotice,
         clearSessionNotice,
         login,
+        registerStudent,
         logout,
       }}
     >

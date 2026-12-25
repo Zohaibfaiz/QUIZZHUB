@@ -10,6 +10,15 @@ class LoginRequest(BaseModel):
     expected_role: Literal["admin", "student"] | None = None
 
 
+class StudentSignupRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    registration_number: str = Field(min_length=2, max_length=64)
+    password: str = Field(min_length=6, max_length=128)
+    department: str | None = Field(default=None, max_length=120)
+    batch: str | None = Field(default=None, max_length=64)
+
+
 class StudentProfileSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

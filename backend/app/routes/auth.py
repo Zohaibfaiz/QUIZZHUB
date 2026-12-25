@@ -1,19 +1,30 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.dependencies.auth import get_current_user, require_admin, require_student
 from app.dependencies.db import get_db
 from app.models import User
-from app.schemas.auth import LoginRequest, LogoutResponse, TokenResponse, UserPublic
-from app.services.auth_service import authenticate_user
+from app.schemas.auth import LoginRequest, LogoutResponse, StudentSignupRequest, TokenResponse, UserPublic
+from app.services.auth_service import authenticate_user, register_student_account
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/login", response_model=TokenResponse, summary="Sign in as Admin or Student")
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    """Authenticate an existing Admin or Admin-created Student account (no public registration)."""
+    """Authenticate an existing Admin or Student account."""
     return authenticate_user(db, payload)
+
+
+@router.post(
+    "/student/signup",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Self-register a new Student account and issue an active session token",
+)
+def student_signup(payload: StudentSignupRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    """Create a Student-only account so new students opening shared quiz links can join securely."""
+    return register_student_account(db, payload)
 
 
 @router.get("/me", response_model=UserPublic, summary="Get authenticated user profile")

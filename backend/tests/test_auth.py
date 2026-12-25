@@ -194,3 +194,52 @@ def test_no_public_student_registration_endpoint(auth_client):
         json={"email": "hacker@example.com", "password": "Password123"},
     )
     assert res.status_code == 404
+
+
+def test_student_self_signup_creates_student_only_and_prevents_duplicates(auth_client):
+    client, _ = auth_client
+
+    res = client.post(
+        "/api/v1/auth/student/signup",
+        json={
+            "full_name": "Hassan Raza",
+            "email": "hassan.raza@example.com",
+            "registration_number": "bsse-2026-099",
+            "department": "Software Engineering",
+            "password": "MyPassword123",
+            "role": "admin",  # Attempted privilege escalation must be ignored
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["token_type"] == "bearer"
+    assert body["user"]["role"] == "student"
+    assert body["user"]["student_profile"]["registration_number"] == "BSSE-2026-099"
+
+    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    assert client.get("/api/v1/auth/verify-student", headers=headers).status_code == 200
+    assert client.get("/api/v1/auth/verify-admin", headers=headers).status_code == 403
+
+    # Duplicate email rejected with 409
+    dup_email = client.post(
+        "/api/v1/auth/student/signup",
+        json={
+            "full_name": "Duplicate",
+            "email": "HASSAN.RAZA@EXAMPLE.COM",
+            "registration_number": "BSSE-2026-100",
+            "password": "MyPassword123",
+        },
+    )
+    assert dup_email.status_code == 409
+
+    # Duplicate registration number rejected with 409
+    dup_reg = client.post(
+        "/api/v1/auth/student/signup",
+        json={
+            "full_name": "Duplicate Reg",
+            "email": "other@example.com",
+            "registration_number": "BSSE-2026-099",
+            "password": "MyPassword123",
+        },
+    )
+    assert dup_reg.status_code == 409

@@ -6,9 +6,11 @@ import {
   AlertCircle,
   ArrowRight,
   BrainCircuit,
+  Building2,
   Eye,
   EyeOff,
   GraduationCap,
+  Hash,
   Info,
   Loader2,
   Lock,
@@ -17,7 +19,9 @@ import {
   ShieldCheck,
   Sun,
   Timer,
+  User as UserIcon,
   UserCog,
+  UserPlus,
 } from 'lucide-react';
 import { fetchSystemHealth } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -33,7 +37,7 @@ export default function LoginPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { theme, toggleTheme } = useTheme();
-  const { login, isAuthenticated, user, sessionNotice, clearSessionNotice } = useAuth();
+  const { login, registerStudent, isAuthenticated, user, sessionNotice, clearSessionNotice } = useAuth();
 
   const rawRedirect = searchParams.get('redirect') || location.state?.from?.pathname || '';
   const safeRedirect =
@@ -44,6 +48,10 @@ export default function LoginPage() {
   const prefersStudentPortal = isQuizLinkRedirect || safeRedirect.startsWith('/student/');
 
   const [portal, setPortal] = useState(prefersStudentPortal ? 'student' : 'admin');
+  const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup' (student only)
+  const [fullName, setFullName] = useState('');
+  const [registrationNumber, setRegistrationNumber] = useState('');
+  const [department, setDepartment] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -83,10 +91,42 @@ export default function LoginPage() {
     };
   }, []);
 
+  const isStudentSignup = portal === 'student' && authMode === 'signup';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     clearSessionNotice();
+
+    if (isStudentSignup) {
+      if (!fullName.trim() || !registrationNumber.trim() || !email.trim() || password.length < 6) {
+        setError('Please fill in your full name, roll/registration number, email, and a password (min 6 characters).');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const createdStudent = await registerStudent({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          registrationNumber: registrationNumber.trim(),
+          department: department.trim() || null,
+          password,
+        });
+        navigate(resolveDestination(createdStudent.role), { replace: true });
+      } catch (err) {
+        const detail = err?.response?.data?.detail;
+        setError(
+          typeof detail === 'string'
+            ? detail
+            : Array.isArray(detail) && detail[0]?.msg
+              ? detail[0].msg
+              : 'Unable to create student account. Please check your details.',
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (!email.trim() || !password) {
       setError('Please enter both your email address and password.');
@@ -252,10 +292,12 @@ export default function LoginPage() {
           >
             <div>
               <h2 className="font-display text-2xl font-extrabold text-obsidian-900 dark:text-white">
-                Sign in to your account
+                {isStudentSignup ? 'Create student account' : 'Sign in to your account'}
               </h2>
               <p className="mt-1 text-sm text-obsidian-600 dark:text-alabaster-300">
-                Select your assigned portal and enter your verified credentials.
+                {isStudentSignup
+                  ? 'Register in seconds to enter your assigned exam and track results.'
+                  : 'Select your assigned portal and enter your verified credentials.'}
               </p>
             </div>
 
@@ -270,6 +312,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => {
                       setPortal(item.id);
+                      if (item.id === 'admin') setAuthMode('signin');
                       setError('');
                     }}
                     className={`relative flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition ${
@@ -299,7 +342,19 @@ export default function LoginPage() {
               <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-jade-500/40 bg-jade-50 px-4 py-3 text-xs font-medium text-jade-800 dark:bg-jade-500/10 dark:text-jade-400">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>Direct Exam Link Detected:</strong> Sign in with your student credentials to enter your monitored quiz automatically.
+                  <strong>Direct Exam Link Detected:</strong> Sign in or{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortal('student');
+                      setAuthMode('signup');
+                      setError('');
+                    }}
+                    className="font-bold underline hover:text-jade-900 dark:hover:text-jade-300"
+                  >
+                    create a new student account
+                  </button>{' '}
+                  to enter your monitored quiz automatically.
                 </span>
               </div>
             )}
@@ -321,6 +376,74 @@ export default function LoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              {isStudentSignup && (
+                <>
+                  <div>
+                    <label
+                      htmlFor="signup-name"
+                      className="block text-xs font-semibold uppercase tracking-wider text-obsidian-700 dark:text-alabaster-300"
+                    >
+                      Full Name *
+                    </label>
+                    <div className="relative mt-1.5">
+                      <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-obsidian-600/60 dark:text-alabaster-300/60" />
+                      <input
+                        id="signup-name"
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Ali Raza"
+                        className="w-full rounded-xl border border-alabaster-300 bg-alabaster-50 py-2.5 pl-10 pr-4 text-sm text-obsidian-900 outline-none transition focus:border-jade-600 focus:bg-white focus:ring-2 focus:ring-jade-500/20 dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white dark:focus:border-jade-400"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="signup-reg"
+                        className="block text-xs font-semibold uppercase tracking-wider text-obsidian-700 dark:text-alabaster-300"
+                      >
+                        Roll / Reg No. *
+                      </label>
+                      <div className="relative mt-1.5">
+                        <Hash className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-obsidian-600/60 dark:text-alabaster-300/60" />
+                        <input
+                          id="signup-reg"
+                          type="text"
+                          required
+                          value={registrationNumber}
+                          onChange={(e) => setRegistrationNumber(e.target.value)}
+                          placeholder="e.g. BSCS-2026-042"
+                          className="w-full rounded-xl border border-alabaster-300 bg-alabaster-50 py-2.5 pl-10 pr-3 text-sm text-obsidian-900 outline-none transition focus:border-jade-600 focus:bg-white focus:ring-2 focus:ring-jade-500/20 dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white dark:focus:border-jade-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="signup-dept"
+                        className="block text-xs font-semibold uppercase tracking-wider text-obsidian-700 dark:text-alabaster-300"
+                      >
+                        Department
+                      </label>
+                      <div className="relative mt-1.5">
+                        <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-obsidian-600/60 dark:text-alabaster-300/60" />
+                        <input
+                          id="signup-dept"
+                          type="text"
+                          value={department}
+                          onChange={(e) => setDepartment(e.target.value)}
+                          placeholder="e.g. Computer Science"
+                          className="w-full rounded-xl border border-alabaster-300 bg-alabaster-50 py-2.5 pl-10 pr-3 text-sm text-obsidian-900 outline-none transition focus:border-jade-600 focus:bg-white focus:ring-2 focus:ring-jade-500/20 dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white dark:focus:border-jade-400"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div>
                 <label
                   htmlFor="login-email"
@@ -381,7 +504,13 @@ export default function LoginPage() {
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Authenticating...
+                    {isStudentSignup ? 'Creating Account...' : 'Authenticating...'}
+                  </>
+                ) : isStudentSignup ? (
+                  <>
+                    <UserPlus className="h-4 w-4" />
+                    Create Student Account &amp; Continue
+                    <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
                   <>
@@ -392,10 +521,28 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Institutional Provisioning Notice (No public signup) */}
-            <p className="mt-5 rounded-xl border border-alabaster-200 bg-alabaster-50 px-3.5 py-2.5 text-center text-xs text-obsidian-600 dark:border-obsidian-800 dark:bg-obsidian-800/60 dark:text-alabaster-300">
-              Public student registration is disabled. Student credentials are provisioned directly by your Administrator.
-            </p>
+            {/* Student Sign Up Toggle OR Admin Security Notice */}
+            {portal === 'student' ? (
+              <div className="mt-5 flex items-center justify-between rounded-xl border border-alabaster-200 bg-alabaster-50 px-4 py-3 text-xs dark:border-obsidian-800 dark:bg-obsidian-800/60">
+                <span className="text-obsidian-700 dark:text-alabaster-300">
+                  {isStudentSignup ? 'Already have a student account?' : 'New student taking a quiz?'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode(isStudentSignup ? 'signin' : 'signup');
+                    setError('');
+                  }}
+                  className="font-bold text-jade-700 hover:underline dark:text-amberburn-400"
+                >
+                  {isStudentSignup ? 'Sign In' : 'Create Account'}
+                </button>
+              </div>
+            ) : (
+              <p className="mt-5 rounded-xl border border-alabaster-200 bg-alabaster-50 px-3.5 py-2.5 text-center text-xs text-obsidian-600 dark:border-obsidian-800 dark:bg-obsidian-800/60 dark:text-alabaster-300">
+                Administrator accounts are strictly controlled. Public admin registration is disabled.
+              </p>
+            )}
 
             {/* Dev-only quick demo helper */}
             {import.meta.env.DEV && (
