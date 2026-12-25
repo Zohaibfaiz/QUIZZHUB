@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.models import Quiz, QuizStatus
+from app.models import AttemptStatus, Quiz, QuizAttempt, QuizStatus
+from app.services.evaluation_service import evaluate_and_finalize_attempt
 
 logger = logging.getLogger("quizzhub.scheduler")
 
@@ -63,10 +64,35 @@ def sync_quiz_lifecycle_statuses(db: Session, now: datetime | None = None) -> di
     return {"activated": activated, "expired": expired}
 
 
+def auto_submit_expired_attempts(db: Session, now: datetime | None = None) -> int:
+    """Automatically finalize and evaluate any in-progress attempts whose backend timer has expired."""
+    current = _ensure_utc(now) or datetime.now(timezone.utc)
+    open_attempts = db.scalars(
+        select(QuizAttempt).where(QuizAttempt.status == AttemptStatus.IN_PROGRESS.value)
+    ).all()
+
+    auto_submitted_count = 0
+    for att in open_attempts:
+        anchor = _ensure_utc(att.last_resumed_at) or _ensure_utc(att.started_at) or current
+        elapsed = max(0, int((current - anchor).total_seconds()))
+        if int(att.remaining_seconds) - elapsed <= 0:
+            evaluate_and_finalize_attempt(
+                db, att, effective_remaining=0, auto_submitted=True, now=current
+            )
+            auto_submitted_count += 1
+
+    if auto_submitted_count:
+        db.commit()
+        logger.info("Auto-submitted %d timed-out exam attempt(s).", auto_submitted_count)
+
+    return auto_submitted_count
+
+
 def _scheduled_lifecycle_job() -> None:
     db = SessionLocal()
     try:
         sync_quiz_lifecycle_statuses(db)
+        auto_submit_expired_attempts(db)
     except Exception:
         db.rollback()
         logger.exception("Scheduled quiz lifecycle job failed.")

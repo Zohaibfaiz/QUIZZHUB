@@ -119,3 +119,62 @@ class ExamSessionResponse(BaseModel):
     security: ExamSecurityConfig
     questions: list[ExamQuestionPublic]
     saved_answers: dict[str, list[int]]
+
+
+# ---------- Auto-Save, Timer Sync & Submission Schemas ----------
+
+
+class SaveAnswerRequest(BaseModel):
+    question_id: int
+    selected_option_ids: list[int]
+    current_question_index: int | None = None
+
+
+class SaveAnswerResponse(BaseModel):
+    attempt_id: int
+    question_id: int
+    selected_option_ids: list[int]
+    current_question_index: int
+    remaining_seconds: int
+    status: str
+    auto_submitted: bool = False
+    saved_at: datetime
+
+
+class UpdatePositionRequest(BaseModel):
+    current_question_index: int
+
+
+class TimerSyncResponse(BaseModel):
+    attempt_id: int
+    status: str
+    remaining_seconds: int
+    auto_submitted: bool = False
+    suspicious_event_count: int = 0
+    suspension_reason: str | None = None
+    server_time_utc: datetime
+
+
+class ReleasedResultSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    total_questions: int
+    attempted_questions: int
+    unanswered_questions: int
+    correct_answers: int
+    incorrect_answers: int
+    obtained_marks: Decimal
+    total_marks: Decimal
+    percentage: Decimal
+    is_passed: bool
+    evaluated_at: datetime
+
+
+class SubmitAttemptResponse(BaseModel):
+    attempt_id: int
+    status: str
+    auto_submitted: bool
+    submitted_at: datetime
+    result_visible: bool
+    result: ReleasedResultSummary | None = None
+    message: str

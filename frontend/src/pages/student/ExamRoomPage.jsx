@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   Check,
   CheckCircle2,
   CheckSquare,
   Clock,
+  CloudOff,
+  CloudUpload,
   Flag,
   Loader2,
   Lock,
@@ -16,7 +19,13 @@ import {
   ShieldCheck,
   Square,
 } from 'lucide-react';
-import { fetchAttemptSession } from '../../api/student';
+import {
+  autoSaveAnswer,
+  fetchAttemptSession,
+  persistQuestionPosition,
+  submitQuizAttempt,
+  syncAttemptTimer,
+} from '../../api/student';
 import Modal from '../../components/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -37,6 +46,31 @@ const QUESTION_TYPE_LABELS = {
   multi_select: 'Multiple Select — Select all that apply',
 };
 
+function getQueueKey(attemptId) {
+  return `quizzhub_pending_answers_${attemptId}`;
+}
+
+function readPendingQueue(attemptId) {
+  try {
+    const raw = localStorage.getItem(getQueueKey(attemptId));
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePendingQueue(attemptId, queueObj) {
+  try {
+    if (!queueObj || Object.keys(queueObj).length === 0) {
+      localStorage.removeItem(getQueueKey(attemptId));
+    } else {
+      localStorage.setItem(getQueueKey(attemptId), JSON.stringify(queueObj));
+    }
+  } catch {
+    // Ignore storage quota issues safely
+  }
+}
+
 export default function ExamRoomPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
@@ -48,59 +82,265 @@ export default function ExamRoomPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+
+  // Auto-save & sync states
+  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving' | 'offline'
+  const [lastSavedAt, setLastSavedAt] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitReceipt, setSubmitReceipt] = useState(null);
+
+  const submitLockRef = useRef(false);
+  const currentIndexRef = useRef(0);
+  currentIndexRef.current = currentIndex;
+
+  // Replay any locally queued answers after brief network interruption
+  const flushPendingQueue = useCallback(async () => {
+    const queued = readPendingQueue(attemptId);
+    const entries = Object.entries(queued);
+    if (entries.length === 0) return true;
+
+    setSaveState('saving');
+    const remainingQueue = { ...queued };
+    for (const [qidStr, selectedIds] of entries) {
+      try {
+        const res = await autoSaveAnswer(attemptId, {
+          questionId: Number(qidStr),
+          selectedOptionIds: selectedIds,
+          currentQuestionIndex: currentIndexRef.current,
+        });
+        delete remainingQueue[qidStr];
+        if (res.auto_submitted) {
+          writePendingQueue(attemptId, {});
+          setSession((prev) => (prev ? { ...prev, status: 'submitted', remaining_seconds: 0 } : prev));
+          return false;
+        }
+        setRemainingSeconds(res.remaining_seconds);
+        setLastSavedAt(new Date(res.saved_at));
+      } catch (err) {
+        if (err?.response?.status === 409) {
+          // Attempt is no longer in_progress (submitted or suspended); drop queue & resync
+          writePendingQueue(attemptId, {});
+          return false;
+        }
+        writePendingQueue(attemptId, remainingQueue);
+        setSaveState('offline');
+        return false;
+      }
+    }
+    writePendingQueue(attemptId, remainingQueue);
+    setSaveState('saved');
+    return true;
+  }, [attemptId]);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
     try {
       const data = await fetchAttemptSession(attemptId);
+      const localPending = readPendingQueue(attemptId);
+      const mergedAnswers = { ...(data.saved_answers || {}), ...localPending };
+
       setSession(data);
       setCurrentIndex(
         Math.min(Math.max(0, data.current_question_index || 0), Math.max(0, data.questions.length - 1))
       );
-      setAnswers(data.saved_answers || {});
+      setAnswers(mergedAnswers);
       setRemainingSeconds(data.remaining_seconds ?? 0);
+
+      if (data.status === 'in_progress' && Object.keys(localPending).length > 0) {
+        await flushPendingQueue();
+      }
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Unable to load examination session.', 'error');
       navigate('/student/dashboard', { replace: true });
     } finally {
       setLoading(false);
     }
-  }, [attemptId, navigate, showToast]);
+  }, [attemptId, flushPendingQueue, navigate, showToast]);
 
   useEffect(() => {
     loadSession();
   }, [loadSession]);
 
-  // Display countdown ticker synchronized with server initial remaining_seconds
-  // (Phase 11 hardens periodic backend heartbeat sync + automatic server timeout submission)
+  // Retry offline queue automatically on reconnect or every 6s while offline
+  useEffect(() => {
+    const handleOnline = () => {
+      flushPendingQueue();
+    };
+    window.addEventListener('online', handleOnline);
+    const retryInterval = setInterval(() => {
+      if (Object.keys(readPendingQueue(attemptId)).length > 0) {
+        flushPendingQueue();
+      }
+    }, 6000);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      clearInterval(retryInterval);
+    };
+  }, [attemptId, flushPendingQueue]);
+
+  // Safe duplicate-protected submission handler
+  const executeSubmission = useCallback(
+    async (isTimeout = false) => {
+      if (submitLockRef.current) return;
+      submitLockRef.current = true;
+      setSubmitting(true);
+      try {
+        await flushPendingQueue();
+        const receipt = await submitQuizAttempt(attemptId);
+        writePendingQueue(attemptId, {});
+        setSubmitReceipt(receipt);
+        setSession((prev) => (prev ? { ...prev, status: 'submitted', remaining_seconds: 0 } : prev));
+        setConfirmOpen(false);
+        showToast(
+          isTimeout ? 'Time expired — your quiz was automatically submitted.' : receipt.message,
+          isTimeout ? 'warning' : 'success'
+        );
+      } catch (err) {
+        const detail = err?.response?.data?.detail;
+        if (err?.response?.status === 409) {
+          // Already submitted or suspended on server — refresh session truth
+          await loadSession();
+          setConfirmOpen(false);
+        } else {
+          showToast(typeof detail === 'string' ? detail : 'Submission failed. Please retry.', 'error');
+          submitLockRef.current = false;
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [attemptId, flushPendingQueue, loadSession, showToast]
+  );
+
+  // Authoritative 1s countdown display + 15s backend timer heartbeat
   useEffect(() => {
     if (!session || session.status !== 'in_progress') return undefined;
-    const interval = setInterval(() => {
-      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+
+    const tick = setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          if (!submitLockRef.current) {
+            executeSubmission(true);
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
-    return () => clearInterval(interval);
-  }, [session]);
+
+    const heartbeat = setInterval(async () => {
+      try {
+        const synced = await syncAttemptTimer(attemptId);
+        setRemainingSeconds(synced.remaining_seconds);
+        if (synced.status !== 'in_progress') {
+          setSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: synced.status,
+                  remaining_seconds: synced.remaining_seconds,
+                  suspension_reason: synced.suspension_reason,
+                }
+              : prev
+          );
+          if (synced.auto_submitted) {
+            showToast('Time expired — your quiz was automatically submitted by the server.', 'warning');
+          }
+        }
+      } catch {
+        // Keep local countdown running during momentary network glitches
+      }
+    }, 15000);
+
+    return () => {
+      clearInterval(tick);
+      clearInterval(heartbeat);
+    };
+  }, [attemptId, executeSubmission, session, showToast]);
+
+  const handleNavigateQuestion = async (nextIndex) => {
+    if (!session || session.status !== 'in_progress') return;
+    if (!session.allow_back_navigation && nextIndex < currentIndex) return;
+    const bounded = Math.min(Math.max(0, nextIndex), session.questions.length - 1);
+    setCurrentIndex(bounded);
+    try {
+      const res = await persistQuestionPosition(attemptId, bounded);
+      setRemainingSeconds(res.remaining_seconds);
+      if (res.auto_submitted || res.status !== 'in_progress') {
+        setSession((prev) => (prev ? { ...prev, status: res.status, remaining_seconds: res.remaining_seconds } : prev));
+      }
+    } catch {
+      // Position will resync on next answer save or heartbeat
+    }
+  };
+
+  const handleSelectOption = async (question, optionId) => {
+    if (!session || session.status !== 'in_progress') return;
+    const key = String(question.id);
+    const existing = answers[key] || [];
+    let nextSelected;
+    if (question.question_type === 'multi_select') {
+      nextSelected = existing.includes(optionId)
+        ? existing.filter((id) => id !== optionId)
+        : [...existing, optionId];
+    } else {
+      nextSelected = [optionId];
+    }
+
+    // Immediate optimistic UI update + local crash/offline backup
+    setAnswers((prev) => ({ ...prev, [key]: nextSelected }));
+    const queue = readPendingQueue(attemptId);
+    queue[key] = nextSelected;
+    writePendingQueue(attemptId, queue);
+    setSaveState('saving');
+
+    try {
+      const res = await autoSaveAnswer(attemptId, {
+        questionId: question.id,
+        selectedOptionIds: nextSelected,
+        currentQuestionIndex: currentIndexRef.current,
+      });
+      const updatedQueue = readPendingQueue(attemptId);
+      delete updatedQueue[key];
+      writePendingQueue(attemptId, updatedQueue);
+      setRemainingSeconds(res.remaining_seconds);
+      setLastSavedAt(new Date(res.saved_at));
+      setSaveState(Object.keys(updatedQueue).length === 0 ? 'saved' : 'saving');
+
+      if (res.auto_submitted) {
+        setSession((prev) => (prev ? { ...prev, status: 'submitted', remaining_seconds: 0 } : prev));
+        showToast('Time expired — your quiz was automatically submitted.', 'warning');
+      }
+    } catch (err) {
+      if (err?.response?.status === 409) {
+        await loadSession();
+      } else {
+        setSaveState('offline');
+      }
+    }
+  };
 
   if (loading || !session) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-alabaster-100 dark:bg-obsidian-950">
         <Loader2 className="h-7 w-7 animate-spin text-jade-600" />
         <p className="mt-3 text-sm font-medium text-obsidian-700 dark:text-alabaster-300">
-          Preparing distraction-free examination environment...
+          Restoring your exam progress &amp; authoritative server clock...
         </p>
       </div>
     );
   }
 
-  // Non-active attempt states (Suspended / Submitted / Disqualified)
+  // Non-active attempt states (Submitted / Suspended / Disqualified)
   if (session.status !== 'in_progress') {
+    const released = submitReceipt?.result_visible ? submitReceipt.result : null;
     return (
       <div className="flex min-h-screen items-center justify-center bg-alabaster-100 p-6 dark:bg-obsidian-950">
         <div className="w-full max-w-lg rounded-2xl border border-alabaster-300 bg-white p-8 text-center shadow-editorial dark:border-obsidian-800 dark:bg-obsidian-900">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amberburn-100 text-amberburn-700 dark:bg-amberburn-500/20 dark:text-amberburn-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-jade-100 text-jade-700 dark:bg-jade-500/20 dark:text-jade-400">
             {session.status === 'submitted' ? (
-              <CheckCircle2 className="h-7 w-7 text-jade-600" />
+              <CheckCircle2 className="h-7 w-7" />
             ) : (
               <PauseCircle className="h-7 w-7 text-crimson-600" />
             )}
@@ -115,12 +355,46 @@ export default function ExamRoomPage() {
           <p className="mt-2 text-sm text-obsidian-600 dark:text-alabaster-300">
             {session.suspension_reason ||
               (session.status === 'submitted'
-                ? 'Your responses have been recorded safely. Results will appear on your dashboard once released by your administrator.'
-                : 'This examination session is currently paused. Your saved answers and remaining time are preserved.')}
+                ? released
+                  ? 'Your responses have been evaluated immediately.'
+                  : 'Your responses have been recorded safely. Your score will appear on the dashboard once released by your administrator.'
+                : 'This examination session is currently paused. All saved answers and remaining time are preserved.')}
           </p>
-          <p className="tabular-timer mt-4 inline-block rounded-xl bg-alabaster-100 px-4 py-2 text-xs font-bold dark:bg-obsidian-800">
-            Preserved Time Remaining: {formatClock(session.remaining_seconds)}
-          </p>
+
+          {released && (
+            <div className="mt-5 grid grid-cols-3 gap-2.5 rounded-xl border border-jade-500/30 bg-jade-50/70 p-4 dark:bg-jade-500/10">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-obsidian-600 dark:text-alabaster-300">Marks</p>
+                <p className="tabular-timer mt-0.5 text-lg font-extrabold text-obsidian-900 dark:text-white">
+                  {Number(released.obtained_marks)} / {Number(released.total_marks)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-obsidian-600 dark:text-alabaster-300">Score</p>
+                <p className="tabular-timer mt-0.5 text-lg font-extrabold text-jade-700 dark:text-jade-400">
+                  {Number(released.percentage)}%
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-obsidian-600 dark:text-alabaster-300">Outcome</p>
+                <p
+                  className={`mt-1 inline-flex items-center gap-1 text-sm font-extrabold ${
+                    released.is_passed ? 'text-jade-700 dark:text-jade-400' : 'text-crimson-600'
+                  }`}
+                >
+                  <Award className="h-4 w-4" />
+                  {released.is_passed ? 'PASSED' : 'FAILED'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {session.status !== 'submitted' && (
+            <p className="tabular-timer mt-4 inline-block rounded-xl bg-alabaster-100 px-4 py-2 text-xs font-bold dark:bg-obsidian-800">
+              Preserved Time Remaining: {formatClock(session.remaining_seconds)}
+            </p>
+          )}
+
           <div className="mt-6">
             <Link
               to="/student/dashboard"
@@ -142,22 +416,6 @@ export default function ExamRoomPage() {
 
   const answeredCount = questions.filter((q) => (answers[String(q.id)] || []).length > 0).length;
   const unansweredCount = Math.max(0, questions.length - answeredCount);
-
-  const handleSelectOption = (optionId) => {
-    if (!currentQuestion) return;
-    setAnswers((prev) => {
-      const existing = prev[currentKey] || [];
-      let next;
-      if (currentQuestion.question_type === 'multi_select') {
-        next = existing.includes(optionId)
-          ? existing.filter((id) => id !== optionId)
-          : [...existing, optionId];
-      } else {
-        next = [optionId];
-      }
-      return { ...prev, [currentKey]: next };
-    });
-  };
 
   const canGoBack = session.allow_back_navigation && currentIndex > 0;
   const canGoNext = currentIndex < questions.length - 1;
@@ -186,8 +444,34 @@ export default function ExamRoomPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Authoritative Monospace Countdown */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            {/* Live Auto-Save Status Indicator */}
+            <span
+              className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold md:inline-flex ${
+                saveState === 'offline'
+                  ? 'border-amberburn-500/40 bg-amberburn-500/15 text-amberburn-400'
+                  : saveState === 'saving'
+                    ? 'border-obsidian-700 bg-obsidian-800 text-alabaster-200'
+                    : 'border-jade-500/30 bg-jade-500/10 text-jade-400'
+              }`}
+            >
+              {saveState === 'offline' ? (
+                <>
+                  <CloudOff className="h-3.5 w-3.5" /> Queued Locally (Retrying)
+                </>
+              ) : saveState === 'saving' ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  <CloudUpload className="h-3.5 w-3.5" />
+                  {lastSavedAt ? `Saved ${lastSavedAt.toLocaleTimeString()}` : 'Auto-Save Active'}
+                </>
+              )}
+            </span>
+
+            {/* Authoritative Server Countdown */}
             <div className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 ${timerTone}`}>
               <Clock className="h-4 w-4 shrink-0" />
               <span className="tabular-timer text-base font-extrabold tracking-wide">
@@ -197,8 +481,9 @@ export default function ExamRoomPage() {
 
             <button
               type="button"
+              disabled={submitting}
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-jade-600 px-4 py-2.5 text-xs font-bold text-white shadow-glowJade transition hover:bg-jade-500"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-jade-600 px-4 py-2.5 text-xs font-bold text-white shadow-glowJade transition hover:bg-jade-500 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               Submit Quiz
@@ -206,7 +491,7 @@ export default function ExamRoomPage() {
           </div>
         </div>
 
-        {/* Thin progress strip */}
+        {/* Thin progress bar */}
         <div className="h-1 w-full bg-obsidian-800">
           <div
             className="h-full bg-gradient-to-r from-jade-500 to-amberburn-500 transition-all duration-300"
@@ -221,7 +506,6 @@ export default function ExamRoomPage() {
         <section className="space-y-5 lg:col-span-8">
           {currentQuestion && (
             <article className="rounded-2xl border border-alabaster-300 bg-white p-6 shadow-editorial dark:border-obsidian-800 dark:bg-obsidian-900 sm:p-8">
-              {/* Question Header Meta */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-alabaster-200 pb-4 dark:border-obsidian-800">
                 <div className="flex items-center gap-2.5">
                   <span className="tabular-timer rounded-xl bg-obsidian-900 px-3 py-1 text-xs font-extrabold text-jade-400 dark:bg-obsidian-800">
@@ -236,14 +520,12 @@ export default function ExamRoomPage() {
                 </span>
               </div>
 
-              {/* Question Statement */}
               <div className="mt-6">
                 <p className="text-lg font-semibold leading-relaxed text-obsidian-900 dark:text-white">
                   {currentQuestion.statement}
                 </p>
               </div>
 
-              {/* Answer Options */}
               <div className="mt-6 space-y-3">
                 {currentQuestion.options.map((opt, idx) => {
                   const isSelected = selectedIds.includes(opt.id);
@@ -252,7 +534,7 @@ export default function ExamRoomPage() {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => handleSelectOption(opt.id)}
+                      onClick={() => handleSelectOption(currentQuestion, opt.id)}
                       className={`flex w-full items-center gap-3.5 rounded-xl border-2 px-4 py-3.5 text-left transition ${
                         isSelected
                           ? 'border-jade-600 bg-jade-50/80 shadow-sm dark:border-jade-500 dark:bg-jade-500/15'
@@ -263,7 +545,7 @@ export default function ExamRoomPage() {
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold transition ${
                           isSelected
                             ? 'bg-jade-600 text-white'
-                            : 'bg-white text-obsidian-700 border border-alabaster-300 dark:border-obsidian-700 dark:bg-obsidian-900 dark:text-alabaster-200'
+                            : 'border border-alabaster-300 bg-white text-obsidian-700 dark:border-obsidian-700 dark:bg-obsidian-900 dark:text-alabaster-200'
                         }`}
                       >
                         {currentQuestion.question_type === 'multi_select' ? (
@@ -282,12 +564,11 @@ export default function ExamRoomPage() {
                 })}
               </div>
 
-              {/* Navigation Footer */}
               <div className="mt-8 flex items-center justify-between border-t border-alabaster-200 pt-5 dark:border-obsidian-800">
                 <button
                   type="button"
                   disabled={!canGoBack}
-                  onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                  onClick={() => handleNavigateQuestion(currentIndex - 1)}
                   className="inline-flex items-center gap-2 rounded-xl border border-alabaster-300 bg-alabaster-50 px-4 py-2.5 text-xs font-bold text-obsidian-800 transition hover:border-jade-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-alabaster-200"
                 >
                   {!session.allow_back_navigation ? <Lock className="h-3.5 w-3.5" /> : <ArrowLeft className="h-4 w-4" />}
@@ -297,7 +578,7 @@ export default function ExamRoomPage() {
                 {canGoNext ? (
                   <button
                     type="button"
-                    onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+                    onClick={() => handleNavigateQuestion(currentIndex + 1)}
                     className="inline-flex items-center gap-2 rounded-xl bg-obsidian-900 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-jade-700 dark:bg-jade-700 dark:hover:bg-jade-600"
                   >
                     Next Question
@@ -318,7 +599,7 @@ export default function ExamRoomPage() {
           )}
         </section>
 
-        {/* Right 4 Cols: Question Navigation Palette & Summary */}
+        {/* Right 4 Cols: Question Navigation Palette */}
         <aside className="space-y-5 lg:col-span-4">
           <div className="sticky top-24 rounded-2xl border border-alabaster-300 bg-white p-5 shadow-sm dark:border-obsidian-800 dark:bg-obsidian-900">
             <div className="flex items-center justify-between">
@@ -340,7 +621,7 @@ export default function ExamRoomPage() {
                     key={q.id}
                     type="button"
                     disabled={blockedJump}
-                    onClick={() => setCurrentIndex(idx)}
+                    onClick={() => handleNavigateQuestion(idx)}
                     className={`tabular-timer flex h-10 items-center justify-center rounded-xl border text-xs font-bold transition ${
                       isCurrent
                         ? 'border-jade-600 bg-obsidian-900 text-jade-400 ring-2 ring-jade-500/30 dark:bg-jade-700 dark:text-white'
@@ -355,20 +636,18 @@ export default function ExamRoomPage() {
               })}
             </div>
 
-            {/* Legend */}
             <div className="mt-5 grid grid-cols-3 gap-2 border-t border-alabaster-200 pt-4 text-[11px] font-medium dark:border-obsidian-800">
               <span className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded bg-obsidian-900 dark:bg-jade-700" /> Current
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded bg-jade-500/40 border border-jade-600" /> Answered
+                <span className="h-3 w-3 rounded border border-jade-600 bg-jade-500/40" /> Answered
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded bg-alabaster-200 border border-alabaster-300 dark:bg-obsidian-800" /> Pending
+                <span className="h-3 w-3 rounded border border-alabaster-300 bg-alabaster-200 dark:bg-obsidian-800" /> Pending
               </span>
             </div>
 
-            {/* Exam Info Strip */}
             <div className="mt-4 space-y-1.5 rounded-xl bg-alabaster-50 p-3.5 text-xs dark:bg-obsidian-800/60">
               <div className="flex justify-between">
                 <span className="text-obsidian-600 dark:text-alabaster-300/75">Total Marks</span>
@@ -384,22 +663,20 @@ export default function ExamRoomPage() {
                   <span className="tabular-timer font-bold">-{Number(session.negative_mark_value)}</span>
                 </div>
               )}
-              {!session.allow_back_navigation && (
-                <p className="pt-1 text-[11px] font-semibold text-amberburn-700 dark:text-amberburn-400">
-                  Forward-only mode: returning to previous questions is disabled.
-                </p>
-              )}
+              <p className="pt-1 text-[11px] text-obsidian-600 dark:text-alabaster-300/75">
+                Answers save automatically on every click and survive page refreshes.
+              </p>
             </div>
           </div>
         </aside>
       </main>
 
-      {/* Submission Confirmation Modal (Wired to Backend Auto-Save & Submit in Phase 11) */}
+      {/* Submission Confirmation Modal */}
       <Modal
         isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        onClose={() => !submitting && setConfirmOpen(false)}
         title="Confirm Quiz Submission"
-        subtitle="Review your progress carefully before submitting your final answers."
+        subtitle="Once submitted, you cannot change your answers for this attempt."
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
@@ -428,6 +705,7 @@ export default function ExamRoomPage() {
           <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
+              disabled={submitting}
               onClick={() => setConfirmOpen(false)}
               className="rounded-xl border border-alabaster-300 px-4 py-2 text-sm font-semibold text-obsidian-700 dark:border-obsidian-700 dark:text-alabaster-300"
             >
@@ -435,14 +713,12 @@ export default function ExamRoomPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setConfirmOpen(false);
-                showToast('Final backend auto-save & submission engine activates in Phase 11!', 'info');
-              }}
-              className="inline-flex items-center gap-2 rounded-xl bg-jade-700 px-5 py-2 text-sm font-semibold text-white hover:bg-jade-800"
+              disabled={submitting}
+              onClick={() => executeSubmission(false)}
+              className="inline-flex items-center gap-2 rounded-xl bg-jade-700 px-5 py-2 text-sm font-semibold text-white hover:bg-jade-800 disabled:opacity-60"
             >
-              <Send className="h-4 w-4" />
-              Confirm Submit
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {submitting ? 'Submitting...' : 'Confirm & Submit'}
             </button>
           </div>
         </div>

@@ -4,11 +4,23 @@ from sqlalchemy.orm import Session
 from app.dependencies.auth import require_student
 from app.dependencies.db import get_db
 from app.models import User
-from app.schemas.student import ExamSessionResponse, StudentDashboardResponse
+from app.schemas.student import (
+    ExamSessionResponse,
+    SaveAnswerRequest,
+    SaveAnswerResponse,
+    StudentDashboardResponse,
+    SubmitAttemptResponse,
+    TimerSyncResponse,
+    UpdatePositionRequest,
+)
 from app.services.student_exam_service import (
+    auto_save_student_answer,
     get_student_attempt_session,
     get_student_dashboard,
     start_or_resume_quiz_attempt,
+    submit_student_attempt,
+    sync_attempt_timer,
+    update_attempt_position,
 )
 
 router = APIRouter(prefix="/student", tags=["Student Portal & Exam Delivery"])
@@ -46,3 +58,57 @@ def read_attempt_session(
     db: Session = Depends(get_db),
 ) -> ExamSessionResponse:
     return get_student_attempt_session(db, student, attempt_id)
+
+
+@router.put(
+    "/attempts/{attempt_id}/answers",
+    response_model=SaveAnswerResponse,
+    summary="Auto-save a student's answer and question position",
+)
+def save_answer(
+    attempt_id: int,
+    payload: SaveAnswerRequest,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> SaveAnswerResponse:
+    return auto_save_student_answer(db, student, attempt_id, payload)
+
+
+@router.patch(
+    "/attempts/{attempt_id}/position",
+    response_model=TimerSyncResponse,
+    summary="Persist current question index during navigation",
+)
+def save_position(
+    attempt_id: int,
+    payload: UpdatePositionRequest,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> TimerSyncResponse:
+    return update_attempt_position(db, student, attempt_id, payload.current_question_index)
+
+
+@router.get(
+    "/attempts/{attempt_id}/timer",
+    response_model=TimerSyncResponse,
+    summary="Sync authoritative server remaining time (auto-submits on timeout)",
+)
+def read_attempt_timer(
+    attempt_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> TimerSyncResponse:
+    return sync_attempt_timer(db, student, attempt_id)
+
+
+@router.post(
+    "/attempts/{attempt_id}/submit",
+    response_model=SubmitAttemptResponse,
+    summary="Submit quiz attempt safely (duplicate-protected + auto-evaluated)",
+)
+def submit_attempt(
+    attempt_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> SubmitAttemptResponse:
+    return submit_student_attempt(db, student, attempt_id)

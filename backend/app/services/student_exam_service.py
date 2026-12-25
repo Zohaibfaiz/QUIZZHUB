@@ -24,11 +24,17 @@ from app.schemas.student import (
     ExamQuestionPublic,
     ExamSecurityConfig,
     ExamSessionResponse,
+    ReleasedResultSummary,
+    SaveAnswerRequest,
+    SaveAnswerResponse,
     StudentDashboardResponse,
     StudentHistoryItem,
     StudentQuizCard,
     StudentWarningSummary,
+    SubmitAttemptResponse,
+    TimerSyncResponse,
 )
+from app.services.evaluation_service import evaluate_and_finalize_attempt
 from app.services.scheduler_service import sync_quiz_lifecycle_statuses
 
 
@@ -404,7 +410,7 @@ def start_or_resume_quiz_attempt(db: Session, student: User, quiz_id: int) -> Ex
 
 
 def get_student_attempt_session(db: Session, student: User, attempt_id: int) -> ExamSessionResponse:
-    """Restore an existing student attempt session (survives page refreshes cleanly)."""
+    """Restore an existing student attempt session (auto-submits immediately if server clock expired)."""
     attempt = db.scalar(select(QuizAttempt).where(QuizAttempt.id == attempt_id))
     if not attempt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz attempt not found.")
@@ -413,4 +419,255 @@ def get_student_attempt_session(db: Session, student: User, attempt_id: int) -> 
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to access this attempt.",
         )
+
+    if attempt.status == AttemptStatus.IN_PROGRESS.value:
+        remaining = compute_effective_remaining_seconds(attempt)
+        if remaining <= 0:
+            evaluate_and_finalize_attempt(db, attempt, effective_remaining=0, auto_submitted=True)
+            db.commit()
+            db.refresh(attempt)
+
     return _build_exam_session_response(db, attempt)
+
+
+def _get_owned_attempt_for_update(db: Session, student: User, attempt_id: int) -> QuizAttempt:
+    stmt = select(QuizAttempt).where(QuizAttempt.id == attempt_id)
+    # Row-level lock on PostgreSQL prevents duplicate concurrent submissions
+    if db.bind and db.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    attempt = db.scalar(stmt)
+    if not attempt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz attempt not found.")
+    if attempt.student_id != student.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this attempt.",
+        )
+    return attempt
+
+
+def auto_save_student_answer(
+    db: Session,
+    student: User,
+    attempt_id: int,
+    payload: SaveAnswerRequest,
+) -> SaveAnswerResponse:
+    """Atomically save a student's selected option(s) and position with strict server-time validation."""
+    now = datetime.now(timezone.utc)
+    attempt = _get_owned_attempt_for_update(db, student, attempt_id)
+
+    if attempt.status != AttemptStatus.IN_PROGRESS.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot save answers while attempt status is '{attempt.status}'.",
+        )
+
+    remaining = compute_effective_remaining_seconds(attempt, now=now)
+    if remaining <= 0:
+        evaluate_and_finalize_attempt(db, attempt, effective_remaining=0, auto_submitted=True, now=now)
+        db.commit()
+        return SaveAnswerResponse(
+            attempt_id=attempt.id,
+            question_id=payload.question_id,
+            selected_option_ids=[],
+            current_question_index=attempt.current_question_index,
+            remaining_seconds=0,
+            status=AttemptStatus.SUBMITTED.value,
+            auto_submitted=True,
+            saved_at=now,
+        )
+
+    quiz = db.scalar(select(Quiz).where(Quiz.id == attempt.quiz_id))
+    question = db.scalar(
+        select(Question)
+        .options(joinedload(Question.options))
+        .where(Question.id == payload.question_id, Question.quiz_id == attempt.quiz_id)
+    )
+    if not question:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Question does not belong to this quiz attempt.",
+        )
+
+    valid_option_ids = {opt.id for opt in question.options}
+    dedup_selected = list(dict.fromkeys(int(oid) for oid in payload.selected_option_ids))
+    if any(oid not in valid_option_ids for oid in dedup_selected):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="One or more selected option IDs are invalid for this question.",
+        )
+
+    if question.question_type in ("mcq", "true_false") and len(dedup_selected) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only one option can be selected for '{question.question_type}' questions.",
+        )
+
+    if payload.current_question_index is not None:
+        max_idx = max(0, len(attempt.question_order or []) - 1)
+        bounded_idx = min(max(0, payload.current_question_index), max_idx)
+        if quiz and not quiz.allow_back_navigation and bounded_idx < attempt.current_question_index:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Back navigation is disabled for this quiz.",
+            )
+        attempt.current_question_index = bounded_idx
+
+    existing = db.scalar(
+        select(StudentAnswer).where(
+            StudentAnswer.attempt_id == attempt.id,
+            StudentAnswer.question_id == question.id,
+        )
+    )
+    if existing:
+        existing.selected_option_ids = dedup_selected
+        existing.saved_at = now
+    else:
+        db.add(
+            StudentAnswer(
+                attempt_id=attempt.id,
+                question_id=question.id,
+                selected_option_ids=dedup_selected,
+                saved_at=now,
+            )
+        )
+
+    db.commit()
+    return SaveAnswerResponse(
+        attempt_id=attempt.id,
+        question_id=question.id,
+        selected_option_ids=dedup_selected,
+        current_question_index=attempt.current_question_index,
+        remaining_seconds=remaining,
+        status=attempt.status,
+        auto_submitted=False,
+        saved_at=now,
+    )
+
+
+def update_attempt_position(
+    db: Session,
+    student: User,
+    attempt_id: int,
+    current_question_index: int,
+) -> TimerSyncResponse:
+    """Persist student's current question position so refreshes and suspensions resume accurately."""
+    now = datetime.now(timezone.utc)
+    attempt = _get_owned_attempt_for_update(db, student, attempt_id)
+    if attempt.status != AttemptStatus.IN_PROGRESS.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot navigate while attempt status is '{attempt.status}'.",
+        )
+
+    remaining = compute_effective_remaining_seconds(attempt, now=now)
+    if remaining <= 0:
+        evaluate_and_finalize_attempt(db, attempt, effective_remaining=0, auto_submitted=True, now=now)
+        db.commit()
+        return TimerSyncResponse(
+            attempt_id=attempt.id,
+            status=AttemptStatus.SUBMITTED.value,
+            remaining_seconds=0,
+            auto_submitted=True,
+            suspicious_event_count=attempt.suspicious_event_count,
+            suspension_reason=attempt.suspension_reason,
+            server_time_utc=now,
+        )
+
+    quiz = db.scalar(select(Quiz).where(Quiz.id == attempt.quiz_id))
+    max_idx = max(0, len(attempt.question_order or []) - 1)
+    bounded = min(max(0, current_question_index), max_idx)
+    if quiz and not quiz.allow_back_navigation and bounded < attempt.current_question_index:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Back navigation is disabled for this quiz.",
+        )
+
+    attempt.current_question_index = bounded
+    db.commit()
+    return TimerSyncResponse(
+        attempt_id=attempt.id,
+        status=attempt.status,
+        remaining_seconds=remaining,
+        auto_submitted=False,
+        suspicious_event_count=attempt.suspicious_event_count,
+        suspension_reason=attempt.suspension_reason,
+        server_time_utc=now,
+    )
+
+
+def sync_attempt_timer(db: Session, student: User, attempt_id: int) -> TimerSyncResponse:
+    """Authoritative server timer heartbeat; automatically submits attempt if time has expired."""
+    now = datetime.now(timezone.utc)
+    attempt = _get_owned_attempt_for_update(db, student, attempt_id)
+    remaining = compute_effective_remaining_seconds(attempt, now=now)
+
+    if attempt.status == AttemptStatus.IN_PROGRESS.value and remaining <= 0:
+        evaluate_and_finalize_attempt(db, attempt, effective_remaining=0, auto_submitted=True, now=now)
+        db.commit()
+        return TimerSyncResponse(
+            attempt_id=attempt.id,
+            status=AttemptStatus.SUBMITTED.value,
+            remaining_seconds=0,
+            auto_submitted=True,
+            suspicious_event_count=attempt.suspicious_event_count,
+            suspension_reason=attempt.suspension_reason,
+            server_time_utc=now,
+        )
+
+    return TimerSyncResponse(
+        attempt_id=attempt.id,
+        status=attempt.status,
+        remaining_seconds=remaining,
+        auto_submitted=attempt.auto_submitted,
+        suspicious_event_count=attempt.suspicious_event_count,
+        suspension_reason=attempt.suspension_reason,
+        server_time_utc=now,
+    )
+
+
+def submit_student_attempt(db: Session, student: User, attempt_id: int) -> SubmitAttemptResponse:
+    """Safely submit an active attempt with duplicate-submission protection and auto-evaluation."""
+    now = datetime.now(timezone.utc)
+    attempt = _get_owned_attempt_for_update(db, student, attempt_id)
+
+    if attempt.status == AttemptStatus.SUBMITTED.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This quiz attempt has already been submitted.",
+        )
+
+    if attempt.status != AttemptStatus.IN_PROGRESS.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot submit an attempt while its status is '{attempt.status}'.",
+        )
+
+    remaining = compute_effective_remaining_seconds(attempt, now=now)
+    auto_submitted = remaining <= 0
+
+    result = evaluate_and_finalize_attempt(
+        db,
+        attempt,
+        effective_remaining=remaining,
+        auto_submitted=auto_submitted,
+        now=now,
+    )
+    quiz = db.scalar(select(Quiz).where(Quiz.id == attempt.quiz_id))
+    db.commit()
+    db.refresh(result)
+
+    visible = bool(quiz and quiz.result_visible)
+    return SubmitAttemptResponse(
+        attempt_id=attempt.id,
+        status=attempt.status,
+        auto_submitted=attempt.auto_submitted,
+        submitted_at=attempt.submitted_at or now,
+        result_visible=visible,
+        result=ReleasedResultSummary.model_validate(result) if visible else None,
+        message=(
+            "Quiz time expired; your saved answers were automatically submitted."
+            if auto_submitted
+            else "Quiz submitted successfully."
+        ),
+    )
