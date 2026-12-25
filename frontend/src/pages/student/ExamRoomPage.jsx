@@ -264,6 +264,8 @@ export default function ExamRoomPage() {
       });
     }, 1000);
 
+    // Jittered 25-33s backend timer heartbeat prevents thundering-herd spikes when 50-100+ students start together
+    const heartbeatIntervalMs = 25000 + Math.floor(Math.random() * 8000);
     const heartbeat = setInterval(async () => {
       try {
         const synced = await syncAttemptTimer(attemptId);
@@ -286,7 +288,7 @@ export default function ExamRoomPage() {
       } catch {
         // Keep local countdown running during momentary network glitches
       }
-    }, 15000);
+    }, heartbeatIntervalMs);
 
     return () => {
       clearInterval(tick);
@@ -500,23 +502,23 @@ export default function ExamRoomPage() {
     >
       {/* Distraction-Free Sticky Exam Header */}
       <header className="sticky top-0 z-30 border-b border-obsidian-700/80 bg-obsidian-900 text-alabaster-50 shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-jade-400" />
-              <h1 className="truncate font-display text-base font-extrabold text-white sm:text-lg">
+              <h1 className="truncate font-display text-sm font-extrabold text-white sm:text-lg">
                 {session.quiz_title}
               </h1>
             </div>
-            <p className="text-[11px] text-alabaster-300/80">
+            <p className="truncate text-[11px] text-alabaster-300/80">
               {user?.full_name} ({user?.student_profile?.registration_number || user?.email}) • {session.subject}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            {/* Live Auto-Save Status Indicator */}
+          <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
+            {/* Live Auto-Save Status Indicator (compact on mobile, full text on desktop) */}
             <span
-              className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold md:inline-flex ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold sm:px-3 ${
                 saveState === 'offline'
                   ? 'border-amberburn-500/40 bg-amberburn-500/15 text-amberburn-400'
                   : saveState === 'saving'
@@ -526,37 +528,46 @@ export default function ExamRoomPage() {
             >
               {saveState === 'offline' ? (
                 <>
-                  <CloudOff className="h-3.5 w-3.5" /> Queued Locally (Retrying)
+                  <CloudOff className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden md:inline">Queued Locally (Retrying)</span>
+                  <span className="md:hidden">Offline</span>
                 </>
               ) : saveState === 'saving' ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <CloudUpload className="h-3.5 w-3.5" />
-                  {lastSavedAt ? `Saved ${lastSavedAt.toLocaleTimeString()}` : 'Auto-Save Active'}
+                  <CloudUpload className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden md:inline">
+                    {lastSavedAt ? `Saved ${lastSavedAt.toLocaleTimeString()}` : 'Auto-Save Active'}
+                  </span>
+                  <span className="md:hidden">Saved</span>
                 </>
               )}
             </span>
 
-            {/* Authoritative Server Countdown */}
-            <div className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 ${timerTone}`}>
-              <Clock className="h-4 w-4 shrink-0" />
-              <span className="tabular-timer text-base font-extrabold tracking-wide">
-                {formatClock(remainingSeconds)}
-              </span>
-            </div>
+            <div className="flex items-center gap-2">
+              {/* Authoritative Server Countdown */}
+              <div className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 sm:gap-2 sm:px-3.5 sm:py-2 ${timerTone}`}>
+                <Clock className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span className="tabular-timer text-sm font-extrabold tracking-wide sm:text-base">
+                  {formatClock(remainingSeconds)}
+                </span>
+              </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-jade-600 px-4 py-2.5 text-xs font-bold text-white shadow-glowJade transition hover:bg-jade-500 disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Submit Quiz
-            </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setConfirmOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-jade-600 px-3 py-2 text-xs font-bold text-white shadow-glowJade transition hover:bg-jade-500 disabled:opacity-50 sm:px-4 sm:py-2.5"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Submit</span>
+                <span className="hidden sm:inline">Quiz</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -608,15 +619,15 @@ export default function ExamRoomPage() {
       </div>
 
       {/* Main 2-Column Exam Workspace */}
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:py-8">
+      <main className="mx-auto grid max-w-7xl gap-5 px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-12 lg:py-8">
         {/* Left 8 Cols: Active Question Card */}
-        <section className="space-y-5 lg:col-span-8">
+        <section className="min-w-0 space-y-5 lg:col-span-8">
           {currentQuestion && (
-            <article className="rounded-2xl border border-alabaster-300 bg-white p-6 shadow-editorial dark:border-obsidian-800 dark:bg-obsidian-900 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-alabaster-200 pb-4 dark:border-obsidian-800">
-                <div className="flex items-center gap-2.5">
+            <article className="rounded-2xl border border-alabaster-300 bg-white p-4 shadow-editorial dark:border-obsidian-800 dark:bg-obsidian-900 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-alabaster-200 pb-3.5 dark:border-obsidian-800 sm:pb-4">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="tabular-timer rounded-xl bg-obsidian-900 px-3 py-1 text-xs font-extrabold text-jade-400 dark:bg-obsidian-800">
-                    Question {currentIndex + 1} / {questions.length}
+                    Q {currentIndex + 1} / {questions.length}
                   </span>
                   <span className="rounded-lg bg-alabaster-200 px-2.5 py-1 text-[11px] font-semibold text-obsidian-800 dark:bg-obsidian-800 dark:text-alabaster-200">
                     {QUESTION_TYPE_LABELS[currentQuestion.question_type] || currentQuestion.question_type}
@@ -627,13 +638,13 @@ export default function ExamRoomPage() {
                 </span>
               </div>
 
-              <div className="mt-6">
-                <p className="text-lg font-semibold leading-relaxed text-obsidian-900 dark:text-white">
+              <div className="mt-5 sm:mt-6">
+                <p className="break-words text-base font-semibold leading-relaxed text-obsidian-900 dark:text-white sm:text-lg">
                   {currentQuestion.statement}
                 </p>
               </div>
 
-              <div className="mt-6 space-y-3">
+              <div className="mt-5 space-y-2.5 sm:mt-6 sm:space-y-3">
                 {currentQuestion.options.map((opt, idx) => {
                   const isSelected = selectedIds.includes(opt.id);
                   const letter = String.fromCharCode(65 + idx);
@@ -642,7 +653,7 @@ export default function ExamRoomPage() {
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectOption(currentQuestion, opt.id)}
-                      className={`flex w-full items-center gap-3.5 rounded-xl border-2 px-4 py-3.5 text-left transition ${
+                      className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl border-2 px-3.5 py-3 text-left transition sm:gap-3.5 sm:px-4 sm:py-3.5 ${
                         isSelected
                           ? 'border-jade-600 bg-jade-50/80 shadow-sm dark:border-jade-500 dark:bg-jade-500/15'
                           : 'border-alabaster-200 bg-alabaster-50 hover:border-jade-500/50 hover:bg-white dark:border-obsidian-800 dark:bg-obsidian-800/50 dark:hover:border-obsidian-600'
@@ -663,7 +674,7 @@ export default function ExamRoomPage() {
                           letter
                         )}
                       </span>
-                      <span className="flex-1 text-sm font-medium leading-relaxed text-obsidian-900 dark:text-alabaster-100">
+                      <span className="min-w-0 flex-1 break-words text-sm font-medium leading-relaxed text-obsidian-900 dark:text-alabaster-100">
                         {opt.option_text}
                       </span>
                     </button>
@@ -671,7 +682,7 @@ export default function ExamRoomPage() {
                 })}
               </div>
 
-              <div className="mt-8 flex items-center justify-between border-t border-alabaster-200 pt-5 dark:border-obsidian-800">
+              <div className="mt-6 flex items-center justify-between gap-2 border-t border-alabaster-200 pt-4 dark:border-obsidian-800 sm:mt-8 sm:pt-5">
                 <button
                   type="button"
                   disabled={!canGoBack}
@@ -707,8 +718,8 @@ export default function ExamRoomPage() {
         </section>
 
         {/* Right 4 Cols: Question Navigation Palette */}
-        <aside className="space-y-5 lg:col-span-4">
-          <div className="sticky top-24 rounded-2xl border border-alabaster-300 bg-white p-5 shadow-sm dark:border-obsidian-800 dark:bg-obsidian-900">
+        <aside className="min-w-0 space-y-5 lg:col-span-4">
+          <div className="rounded-2xl border border-alabaster-300 bg-white p-4 shadow-sm dark:border-obsidian-800 dark:bg-obsidian-900 sm:p-5 lg:sticky lg:top-24">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-sm font-extrabold text-obsidian-900 dark:text-white">
                 Question Navigator
@@ -718,7 +729,7 @@ export default function ExamRoomPage() {
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-5 gap-2">
+            <div className="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-5">
               {questions.map((q, idx) => {
                 const isAnswered = (answers[String(q.id)] || []).length > 0;
                 const isCurrent = idx === currentIndex;

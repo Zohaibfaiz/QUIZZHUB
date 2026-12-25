@@ -17,19 +17,19 @@ export default function StudentLayout() {
   const profile = user?.student_profile;
 
   return (
-    <div className="min-h-screen bg-alabaster-100 text-obsidian-900 dark:bg-obsidian-950 dark:text-alabaster-100 transition-colors duration-300">
+    <div className="min-h-screen overflow-x-clip bg-alabaster-100 text-obsidian-900 dark:bg-obsidian-950 dark:text-alabaster-100 transition-colors duration-300">
       <header className="sticky top-0 z-30 border-b border-obsidian-700/70 bg-obsidian-900 text-alabaster-50 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link to="/student/dashboard" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amberburn-500 to-amberburn-700 shadow-glowAmber">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-3.5">
+          <Link to="/student/dashboard" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amberburn-500 to-amberburn-700 shadow-glowAmber sm:h-10 sm:w-10">
               <GraduationCap className="h-5 w-5 text-white" />
             </div>
-            <div>
-              <span className="font-display text-lg font-extrabold tracking-tight text-white">
+            <div className="min-w-0">
+              <span className="block truncate font-display text-base font-extrabold tracking-tight text-white sm:text-lg">
                 QUIZZ<span className="text-amberburn-400">HUB</span>
               </span>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-alabaster-300/75">
-                Student Examination Portal
+              <p className="truncate text-[9px] font-semibold uppercase tracking-widest text-alabaster-300/75 sm:text-[10px]">
+                Student Exam Portal
               </p>
             </div>
           </Link>

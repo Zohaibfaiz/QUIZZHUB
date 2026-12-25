@@ -5,6 +5,7 @@ import random
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
@@ -482,7 +483,19 @@ def start_or_resume_quiz_attempt(db: Session, student: User, quiz_id: int) -> Ex
         option_order_map=option_order_map,
     )
     db.add(attempt)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Handle rapid double-click / concurrent mobile retry gracefully by returning the winning attempt
+        db.rollback()
+        existing = db.scalar(
+            select(QuizAttempt)
+            .where(QuizAttempt.quiz_id == quiz.id, QuizAttempt.student_id == student.id)
+            .order_by(QuizAttempt.attempt_number.desc())
+        )
+        if existing:
+            return _build_exam_session_response(db, existing)
+        raise
     db.refresh(attempt)
 
     return _build_exam_session_response(db, attempt)

@@ -159,14 +159,14 @@ export default function AnalyticsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 rounded-xl border border-obsidian-700 bg-obsidian-800 px-3 py-2">
-            <Filter className="h-3.5 w-3.5 text-jade-400" />
+        <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto">
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-obsidian-700 bg-obsidian-800 px-3 py-2 sm:flex-initial">
+            <Filter className="h-3.5 w-3.5 shrink-0 text-jade-400" />
             <select
               aria-label="Filter analytics by quiz"
               value={selectedQuizId}
               onChange={(e) => setSelectedQuizId(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-white outline-none"
+              className="w-full min-w-0 max-w-full truncate bg-transparent text-xs font-semibold text-white outline-none sm:max-w-[220px]"
             >
               <option value="" className="bg-obsidian-900 text-white">
                 All Quizzes (Global)
@@ -414,8 +414,8 @@ export default function AnalyticsPage() {
 
       {/* Detailed Breakdown Tables with Tab Switcher + Search */}
       <section className="rounded-2xl border border-alabaster-300 bg-white shadow-sm dark:border-obsidian-800 dark:bg-obsidian-900">
-        <div className="flex flex-col gap-3 border-b border-alabaster-200 p-5 dark:border-obsidian-800 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 border-b border-alabaster-200 p-4 dark:border-obsidian-800 sm:p-5 md:flex-row md:items-center md:justify-between">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto sm:flex-wrap">
             {[
               { id: 'quizzes', label: 'Quiz-Wise Performance', count: quizWise.length, icon: ClipboardList },
               { id: 'students', label: 'Student-Wise Performance', count: studentWise.length, icon: Users },
@@ -428,7 +428,7 @@ export default function AnalyticsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                     isActive
                       ? 'bg-obsidian-900 text-white shadow-sm dark:bg-jade-700'
                       : 'bg-alabaster-100 text-obsidian-700 hover:bg-alabaster-200 dark:bg-obsidian-800 dark:text-alabaster-300 dark:hover:bg-obsidian-700'

@@ -177,7 +177,7 @@ export default function LiveMonitorPage() {
         <select
           value={quizId}
           onChange={(e) => setQuizId(e.target.value)}
-          className="rounded-xl border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-xs font-semibold dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white"
+          className="w-full rounded-xl border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-xs font-semibold dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white sm:w-auto"
         >
           <option value="">All Quizzes</option>
           {quizzes.map((q) => (
@@ -207,7 +207,7 @@ export default function LiveMonitorPage() {
         <select
           value={eventType}
           onChange={(e) => setEventType(e.target.value)}
-          className="ml-auto rounded-xl border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-xs font-semibold dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white"
+          className="w-full rounded-xl border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-xs font-semibold dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-white sm:ml-auto sm:w-auto"
         >
           <option value="all">All Event Types</option>
           <option value="tab_switch">Tab Switch</option>

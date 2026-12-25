@@ -178,7 +178,7 @@ export default function NotificationBell({ variant = 'admin' }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="absolute right-0 z-50 mt-2.5 w-80 overflow-hidden rounded-2xl border border-alabaster-300 bg-white text-obsidian-900 shadow-2xl dark:border-obsidian-700 dark:bg-obsidian-900 dark:text-alabaster-100 sm:w-96"
+            className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-alabaster-300 bg-white text-obsidian-900 shadow-2xl dark:border-obsidian-700 dark:bg-obsidian-900 dark:text-alabaster-100 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-96"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-alabaster-200 px-4 py-3 dark:border-obsidian-800">

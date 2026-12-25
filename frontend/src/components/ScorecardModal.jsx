@@ -50,7 +50,7 @@ export default function ScorecardModal({ isOpen, onClose, loading, scorecard }) 
                 {summary.incorrect_answers} / {summary.unanswered_questions}
               </p>
             </div>
-            <div className="rounded-xl bg-alabaster-50 p-3 text-center dark:bg-obsidian-800/60">
+            <div className="col-span-2 rounded-xl bg-alabaster-50 p-3 text-center dark:bg-obsidian-800/60 sm:col-span-1">
               <p className="text-[10px] font-bold uppercase text-obsidian-600 dark:text-alabaster-300">Outcome</p>
               <p
                 className={`mt-1 inline-flex items-center gap-1 text-xs font-extrabold ${
@@ -77,7 +77,7 @@ export default function ScorecardModal({ isOpen, onClose, loading, scorecard }) 
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-bold text-obsidian-900 dark:text-white">
+                  <p className="break-words font-bold text-obsidian-900 dark:text-white">
                     Q{q.question_number}. {q.statement}
                   </p>
                   <span className="tabular-timer shrink-0 inline-flex items-center gap-1 font-bold">

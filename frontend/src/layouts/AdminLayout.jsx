@@ -195,20 +195,20 @@ export default function AdminLayout() {
       </AnimatePresence>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-alabaster-300 bg-white/90 px-4 backdrop-blur dark:border-obsidian-800 dark:bg-obsidian-900/90 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-alabaster-300 bg-white/90 px-3 backdrop-blur dark:border-obsidian-800 dark:bg-obsidian-900/90 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-alabaster-300 p-2 text-obsidian-800 lg:hidden dark:border-obsidian-700 dark:text-alabaster-200"
+              className="shrink-0 rounded-lg border border-alabaster-300 p-2 text-obsidian-800 lg:hidden dark:border-obsidian-700 dark:text-alabaster-200"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div>
-              <h1 className="font-display text-lg font-extrabold text-obsidian-900 dark:text-white">
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-base font-extrabold text-obsidian-900 dark:text-white sm:text-lg">
                 {pageTitle}
               </h1>
             </div>
