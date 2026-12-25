@@ -21,7 +21,12 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    const targetPath = `${location.pathname}${location.search || ''}`;
+    const redirectParam =
+      targetPath && targetPath !== '/' && targetPath !== '/login'
+        ? `?redirect=${encodeURIComponent(targetPath)}`
+        : '';
+    return <Navigate to={`/login${redirectParam}`} state={{ from: location }} replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {

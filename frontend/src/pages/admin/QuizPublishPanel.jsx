@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Activity,
   Archive,
   CalendarClock,
   CheckCircle2,
+  Copy,
   FileEdit,
   Globe,
   Info,
+  Link2,
   Loader2,
   Save,
   Search,
   Send,
+  Share2,
   ShieldCheck,
   Users,
   XCircle,
@@ -23,6 +28,7 @@ import {
   updateQuiz,
 } from '../../api/quizzes';
 import { useToast } from '../../context/ToastContext';
+import { copyToClipboard, getQuizInviteMessage, getQuizShareUrl } from '../../utils/shareQuiz';
 
 function toDatetimeLocal(isoValue) {
   if (!isoValue) return '';
@@ -180,6 +186,26 @@ export default function QuizPublishPanel({ quiz, onUpdated }) {
   const hasQuestions = quiz.questions_count > 0;
   const hasAudience = assignToAll || selectedIds.length > 0;
   const isFutureSchedule = startTime && new Date(startTime).getTime() > Date.now();
+  const shareUrl = getQuizShareUrl(quiz.id);
+  const isShareable = quiz.status !== 'draft';
+
+  const handleCopyLink = async () => {
+    try {
+      await copyToClipboard(shareUrl);
+      showToast('Direct quiz link copied! Share it with assigned students.', 'success');
+    } catch {
+      showToast('Unable to copy link automatically.', 'error');
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    try {
+      await copyToClipboard(getQuizInviteMessage(quiz));
+      showToast('Formatted exam invite copied for WhatsApp / Email!', 'success');
+    } catch {
+      showToast('Unable to copy invite message.', 'error');
+    }
+  };
 
   if (loading) {
     return (
@@ -191,7 +217,61 @@ export default function QuizPublishPanel({ quiz, onUpdated }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="space-y-6">
+      {/* Direct Shareable Student Link Banner */}
+      <section className="rounded-2xl border border-jade-600/35 bg-obsidian-900 p-5 text-alabaster-100 shadow-editorial">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-jade-400" />
+              <h3 className="font-display text-sm font-extrabold text-white">
+                Shareable Direct Exam Link (Auth + Full Live Tracking)
+              </h3>
+              {!isShareable && (
+                <span className="rounded-full bg-amberburn-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amberburn-300">
+                  Publish First
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-alabaster-300/80">
+              Assigned students clicking this link sign in automatically and enter the monitored exam lobby with full real-time proctoring.
+            </p>
+            <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-3.5 py-2">
+              <code className="tabular-timer truncate text-xs font-semibold text-jade-400">
+                {shareUrl}
+              </code>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-jade-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-jade-500"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Copy Link
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-obsidian-700 bg-obsidian-800 px-4 py-2.5 text-xs font-bold text-alabaster-100 transition hover:border-amberburn-400"
+            >
+              <Share2 className="h-3.5 w-3.5 text-amberburn-400" />
+              Copy Invite
+            </button>
+            <Link
+              to="/admin/monitoring"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-jade-500/40 bg-jade-500/10 px-4 py-2.5 text-xs font-bold text-jade-300 transition hover:bg-jade-500/20"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Live Monitor
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-12">
       {/* Left 7 Cols: Audience Assignment & Live Student Attempt Status */}
       <div className="space-y-6 lg:col-span-7">
         {/* Audience Assignment Card */}
@@ -566,6 +646,7 @@ export default function QuizPublishPanel({ quiz, onUpdated }) {
             Save Security Rules
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

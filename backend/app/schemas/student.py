@@ -24,6 +24,10 @@ class StudentQuizCard(BaseModel):
     negative_mark_value: Decimal
     allow_back_navigation: bool
     require_fullscreen: bool
+    detect_tab_switch: bool = True
+    restrict_copy_paste: bool = True
+    warning_threshold: int = 1
+    suspension_threshold: int = 3
     status: str
     start_time: datetime | None = None
     end_time: datetime | None = None

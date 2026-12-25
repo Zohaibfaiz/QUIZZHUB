@@ -5,6 +5,11 @@ export const fetchStudentDashboard = async () => {
   return data;
 };
 
+export const fetchStudentQuizEntry = async (quizId) => {
+  const { data } = await apiClient.get(`/student/quizzes/${quizId}`);
+  return data;
+};
+
 export const startQuizAttempt = async (quizId) => {
   const { data } = await apiClient.post(`/student/quizzes/${quizId}/start`);
   return data;

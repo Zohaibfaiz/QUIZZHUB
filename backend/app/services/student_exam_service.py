@@ -68,6 +68,81 @@ def _is_student_assigned(db: Session, quiz: Quiz, student_id: int) -> bool:
     return assigned is not None
 
 
+def get_student_quiz_entry(db: Session, student: User, quiz_id: int) -> StudentQuizCard:
+    """Resolve a shared direct quiz link (/quiz/:quizId) strictly for an assigned student."""
+    sync_quiz_lifecycle_statuses(db)
+
+    quiz = db.scalar(select(Quiz).where(Quiz.id == quiz_id))
+    if not quiz or quiz.status == QuizStatus.DRAFT.value:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This quiz link is invalid or the quiz has not been published yet.",
+        )
+
+    if not _is_student_assigned(db, quiz, student.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not assigned to this quiz. Please contact your administrator.",
+        )
+
+    question_cnt = int(
+        db.scalar(select(func.count(Question.id)).where(Question.quiz_id == quiz.id)) or 0
+    )
+    q_attempts = (
+        db.scalars(
+            select(QuizAttempt)
+            .where(QuizAttempt.quiz_id == quiz.id, QuizAttempt.student_id == student.id)
+            .order_by(QuizAttempt.started_at.desc())
+        )
+        .all()
+    )
+    open_attempt = next(
+        (
+            a
+            for a in q_attempts
+            if a.status
+            in (
+                AttemptStatus.IN_PROGRESS.value,
+                AttemptStatus.SUSPENDED.value,
+                AttemptStatus.APPROVED_TO_RESUME.value,
+            )
+        ),
+        None,
+    )
+    attempts_used = len(q_attempts)
+
+    return StudentQuizCard(
+        quiz_id=quiz.id,
+        title=quiz.title,
+        subject=quiz.subject,
+        description=quiz.description,
+        duration_minutes=quiz.duration_minutes,
+        total_marks=quiz.total_marks,
+        passing_marks=quiz.passing_marks,
+        questions_count=question_cnt,
+        max_attempts=quiz.max_attempts,
+        attempts_used=attempts_used,
+        negative_marking=quiz.negative_marking,
+        negative_mark_value=quiz.negative_mark_value,
+        allow_back_navigation=quiz.allow_back_navigation,
+        require_fullscreen=quiz.require_fullscreen,
+        detect_tab_switch=quiz.detect_tab_switch,
+        restrict_copy_paste=quiz.restrict_copy_paste,
+        warning_threshold=quiz.warning_threshold,
+        suspension_threshold=quiz.suspension_threshold,
+        status=quiz.status,
+        start_time=quiz.start_time,
+        end_time=quiz.end_time,
+        active_attempt_id=open_attempt.id if open_attempt else None,
+        active_attempt_status=open_attempt.status if open_attempt else None,
+        can_start=bool(
+            quiz.status in (QuizStatus.ACTIVE.value, QuizStatus.PUBLISHED.value)
+            and question_cnt > 0
+            and (open_attempt is not None or attempts_used < quiz.max_attempts)
+        ),
+    )
+
+
 def get_student_dashboard(db: Session, student: User) -> StudentDashboardResponse:
     """Return ONLY quizzes assigned to this student, categorized into available, upcoming & history."""
     sync_quiz_lifecycle_statuses(db)
@@ -150,6 +225,10 @@ def get_student_dashboard(db: Session, student: User) -> StudentDashboardRespons
             negative_mark_value=q.negative_mark_value,
             allow_back_navigation=q.allow_back_navigation,
             require_fullscreen=q.require_fullscreen,
+            detect_tab_switch=q.detect_tab_switch,
+            restrict_copy_paste=q.restrict_copy_paste,
+            warning_threshold=q.warning_threshold,
+            suspension_threshold=q.suspension_threshold,
             status=q.status,
             start_time=q.start_time,
             end_time=q.end_time,

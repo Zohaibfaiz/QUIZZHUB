@@ -212,3 +212,31 @@ def test_student_assignment_isolation_and_sanitized_exam_session(student_exam_en
 
     # Student 2 blocked from reading Student 1's attempt
     assert client.get(f"/api/v1/student/attempts/{attempt_id}", headers=stu2_headers).status_code == 403
+
+
+def test_direct_shareable_quiz_link_entry_and_isolation(student_exam_env):
+    client, admin_headers, stu1_headers, stu2_headers, (stu1_id, _) = student_exam_env
+
+    # Draft quiz must return 404 on direct shareable link lookup
+    draft_id = client.post(
+        "/api/v1/admin/quizzes",
+        headers=admin_headers,
+        json={"title": "Unpublished Draft Quiz", "subject": "Math", "duration_minutes": 15},
+    ).json()["id"]
+    assert client.get(f"/api/v1/student/quizzes/{draft_id}", headers=stu1_headers).status_code == 404
+
+    # Published quiz assigned strictly to Student 1
+    active_quiz_id = _create_and_publish_quiz(client, admin_headers, "Shared Link Exam", [stu1_id])
+
+    # Unassigned Student 2 gets 403 Forbidden
+    assert client.get(f"/api/v1/student/quizzes/{active_quiz_id}", headers=stu2_headers).status_code == 403
+
+    # Assigned Student 1 gets full Exam Lobby metadata including proctoring rules
+    entry = client.get(f"/api/v1/student/quizzes/{active_quiz_id}", headers=stu1_headers)
+    assert entry.status_code == 200
+    body = entry.json()
+    assert body["quiz_id"] == active_quiz_id
+    assert body["title"] == "Shared Link Exam"
+    assert body["can_start"] is True
+    assert body["detect_tab_switch"] is True
+    assert body["suspension_threshold"] == 3

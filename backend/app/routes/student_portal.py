@@ -16,6 +16,7 @@ from app.schemas.student import (
     SaveAnswerRequest,
     SaveAnswerResponse,
     StudentDashboardResponse,
+    StudentQuizCard,
     SubmitAttemptResponse,
     TimerSyncResponse,
     UpdatePositionRequest,
@@ -32,6 +33,7 @@ from app.services.student_exam_service import (
     auto_save_student_answer,
     get_student_attempt_session,
     get_student_dashboard,
+    get_student_quiz_entry,
     start_or_resume_quiz_attempt,
     submit_student_attempt,
     sync_attempt_timer,
@@ -48,6 +50,19 @@ def read_student_dashboard(
     db: Session = Depends(get_db),
 ) -> StudentDashboardResponse:
     return get_student_dashboard(db, student)
+
+
+@router.get(
+    "/quizzes/{quiz_id}",
+    response_model=StudentQuizCard,
+    summary="Inspect an assigned quiz via direct shareable link before starting",
+)
+def read_student_quiz_entry(
+    quiz_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> StudentQuizCard:
+    return get_student_quiz_entry(db, student, quiz_id)
 
 
 @router.post(

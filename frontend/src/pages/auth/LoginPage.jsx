@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Activity,
@@ -30,10 +30,20 @@ const PORTALS = [
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { theme, toggleTheme } = useTheme();
   const { login, isAuthenticated, user, sessionNotice, clearSessionNotice } = useAuth();
 
-  const [portal, setPortal] = useState('admin');
+  const rawRedirect = searchParams.get('redirect') || location.state?.from?.pathname || '';
+  const safeRedirect =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login'
+      ? rawRedirect
+      : '';
+  const isQuizLinkRedirect = safeRedirect.startsWith('/quiz/');
+  const prefersStudentPortal = isQuizLinkRedirect || safeRedirect.startsWith('/student/');
+
+  const [portal, setPortal] = useState(prefersStudentPortal ? 'student' : 'admin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -41,11 +51,23 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [stackOnline, setStackOnline] = useState(null);
 
+  const resolveDestination = (role) => {
+    if (safeRedirect) {
+      if (role === 'student' && (safeRedirect.startsWith('/quiz/') || safeRedirect.startsWith('/student/'))) {
+        return safeRedirect;
+      }
+      if (role === 'admin' && safeRedirect.startsWith('/admin/')) {
+        return safeRedirect;
+      }
+    }
+    return role === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+  };
+
   useEffect(() => {
     if (isAuthenticated && user) {
-      navigate(user.role === 'admin' ? '/admin/dashboard' : '/student/dashboard', { replace: true });
+      navigate(resolveDestination(user.role), { replace: true });
     }
-  }, [isAuthenticated, user, navigate]);
+  }, [isAuthenticated, user, navigate, safeRedirect]);
 
   useEffect(() => {
     let mounted = true;
@@ -78,7 +100,7 @@ export default function LoginPage() {
         password,
         expectedRole: portal,
       });
-      navigate(signedInUser.role === 'admin' ? '/admin/dashboard' : '/student/dashboard', {
+      navigate(resolveDestination(signedInUser.role), {
         replace: true,
       });
     } catch (err) {
@@ -271,6 +293,16 @@ export default function LoginPage() {
                 );
               })}
             </div>
+
+            {/* Direct Shared Quiz Link Banner */}
+            {isQuizLinkRedirect && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-jade-500/40 bg-jade-50 px-4 py-3 text-xs font-medium text-jade-800 dark:bg-jade-500/10 dark:text-jade-400">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Direct Exam Link Detected:</strong> Sign in with your student credentials to enter your monitored quiz automatically.
+                </span>
+              </div>
+            )}
 
             {/* Session Expired Banner */}
             {sessionNotice && (

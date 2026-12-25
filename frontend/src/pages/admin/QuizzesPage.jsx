@@ -9,6 +9,7 @@ import {
   Clock,
   FileEdit,
   FileSpreadsheet,
+  Link2,
   Loader2,
   Plus,
   Search,
@@ -19,6 +20,7 @@ import {
 import { createQuiz, deleteQuiz, fetchQuizzes } from '../../api/quizzes';
 import Modal from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
+import { copyToClipboard, getQuizShareUrl } from '../../utils/shareQuiz';
 
 const STATUS_STYLE = {
   draft: 'bg-alabaster-200 text-obsidian-800 dark:bg-obsidian-800 dark:text-alabaster-200',
@@ -363,7 +365,7 @@ export default function QuizzesPage() {
                 </div>
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-alabaster-200 pt-4 dark:border-obsidian-800">
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-alabaster-200 pt-4 dark:border-obsidian-800">
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/quizzes/${quiz.id}/builder`)}
@@ -372,14 +374,34 @@ export default function QuizzesPage() {
                   Open Builder
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(quiz)}
-                  title="Delete Quiz"
-                  className="rounded-lg border border-alabaster-300 p-2 text-crimson-600 transition hover:border-crimson-500 hover:bg-crimson-50 dark:border-obsidian-700 dark:hover:bg-crimson-500/15"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {quiz.status !== 'draft' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await copyToClipboard(getQuizShareUrl(quiz.id));
+                          showToast(`Direct link for '${quiz.title}' copied!`, 'success');
+                        } catch {
+                          showToast('Unable to copy quiz link.', 'error');
+                        }
+                      }}
+                      title="Copy Shareable Student Link"
+                      className="inline-flex items-center gap-1 rounded-lg border border-jade-600/40 bg-jade-50 px-2.5 py-2 text-xs font-semibold text-jade-800 transition hover:bg-jade-100 dark:bg-jade-500/15 dark:text-jade-400"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      Share
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(quiz)}
+                    title="Delete Quiz"
+                    className="rounded-lg border border-alabaster-300 p-2 text-crimson-600 transition hover:border-crimson-500 hover:bg-crimson-50 dark:border-obsidian-700 dark:hover:bg-crimson-500/15"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </motion.article>
           ))}

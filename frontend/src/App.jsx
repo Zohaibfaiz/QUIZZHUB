@@ -16,6 +16,7 @@ import StudentsPage from './pages/admin/StudentsPage';
 import WarningsPage from './pages/admin/WarningsPage';
 import LoginPage from './pages/auth/LoginPage';
 import ExamRoomPage from './pages/student/ExamRoomPage';
+import QuizLobbyPage from './pages/student/QuizLobbyPage';
 import StudentDashboardPage from './pages/student/StudentDashboardPage';
 import SystemStatusPage from './pages/SystemStatusPage';
 
@@ -67,6 +68,18 @@ export default function App() {
               >
                 <Route index element={<Navigate to="/student/dashboard" replace />} />
                 <Route path="dashboard" element={<StudentDashboardPage />} />
+              </Route>
+
+              {/* Direct Shareable Exam Link (/quiz/:quizId) -> Login Redirect -> Monitored Lobby */}
+              <Route
+                path="/quiz/:quizId"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <StudentLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<QuizLobbyPage />} />
               </Route>
 
               <Route
