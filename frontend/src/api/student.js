@@ -40,3 +40,12 @@ export const submitQuizAttempt = async (attemptId) => {
   const { data } = await apiClient.post(`/student/attempts/${attemptId}/submit`);
   return data;
 };
+
+export const reportSecurityEvent = async (attemptId, { eventType, details, meta = null }) => {
+  const { data } = await apiClient.post(`/student/attempts/${attemptId}/security-events`, {
+    event_type: eventType,
+    details,
+    meta,
+  });
+  return data;
+};

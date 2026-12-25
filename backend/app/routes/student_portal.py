@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.dependencies.auth import require_student
 from app.dependencies.db import get_db
 from app.models import User
+from app.schemas.monitoring import SecurityEventAckResponse, SecurityEventCreateRequest
 from app.schemas.student import (
     ExamSessionResponse,
     SaveAnswerRequest,
@@ -13,6 +14,7 @@ from app.schemas.student import (
     TimerSyncResponse,
     UpdatePositionRequest,
 )
+from app.services.monitoring_service import record_security_event
 from app.services.student_exam_service import (
     auto_save_student_answer,
     get_student_attempt_session,
@@ -112,3 +114,17 @@ def submit_attempt(
     db: Session = Depends(get_db),
 ) -> SubmitAttemptResponse:
     return submit_student_attempt(db, student, attempt_id)
+
+
+@router.post(
+    "/attempts/{attempt_id}/security-events",
+    response_model=SecurityEventAckResponse,
+    summary="Record a suspicious browser activity event and evaluate warning/suspension rules",
+)
+def log_security_event(
+    attempt_id: int,
+    payload: SecurityEventCreateRequest,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> SecurityEventAckResponse:
+    return record_security_event(db, student, attempt_id, payload)

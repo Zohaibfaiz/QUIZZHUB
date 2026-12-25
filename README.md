@@ -104,7 +104,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 9:** Quiz configuration, assignment, scheduling & automated lifecycle scheduler
 - [x] **Phase 10:** Student dashboard & distraction-free quiz interface
 - [x] **Phase 11:** Automatic answer saving, backend-controlled timer & safe submission
-- [ ] **Phase 12:** Quiz security monitoring & suspicious activity tracking
+- [x] **Phase 12:** Quiz security monitoring & suspicious activity tracking
 - [ ] **Phase 13:** Automatic suspension, reapproval workflow & exact-point resume
 - [ ] **Phase 14:** Independent admin warning management
 - [ ] **Phase 15:** Automatic evaluation, result visibility & Excel/CSV export

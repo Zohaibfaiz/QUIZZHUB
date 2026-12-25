@@ -7,6 +7,7 @@ import AdminLayout from './layouts/AdminLayout';
 import StudentLayout from './layouts/StudentLayout';
 import AdminComingSoonPage from './pages/admin/AdminComingSoonPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import LiveMonitorPage from './pages/admin/LiveMonitorPage';
 import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
 import StudentsPage from './pages/admin/StudentsPage';
@@ -46,16 +47,7 @@ export default function App() {
                 <Route path="students" element={<StudentsPage />} />
                 <Route path="quizzes" element={<QuizzesPage />} />
                 <Route path="quizzes/:quizId/builder" element={<QuizBuilderPage />} />
-                <Route
-                  path="monitoring"
-                  element={
-                    <AdminComingSoonPage
-                      title="Live Examination Monitoring"
-                      phase="Phase 12"
-                      description="Monitor active exam attempts in real time and inspect suspicious browser activity logs."
-                    />
-                  }
-                />
+                <Route path="monitoring" element={<LiveMonitorPage />} />
                 <Route
                   path="reapprovals"
                   element={

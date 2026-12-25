@@ -14,10 +14,13 @@ import {
   Flag,
   Loader2,
   Lock,
+  Maximize2,
   PauseCircle,
   Send,
+  ShieldAlert,
   ShieldCheck,
   Square,
+  X,
 } from 'lucide-react';
 import {
   autoSaveAnswer,
@@ -29,6 +32,7 @@ import {
 import Modal from '../../components/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import useExamMonitor from '../../hooks/useExamMonitor';
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(totalSeconds || 0));
@@ -93,6 +97,36 @@ export default function ExamRoomPage() {
   const submitLockRef = useRef(false);
   const currentIndexRef = useRef(0);
   currentIndexRef.current = currentIndex;
+
+  const {
+    isFullscreen,
+    eventCount,
+    latestWarning,
+    dismissWarning,
+    enterFullscreen,
+  } = useExamMonitor({
+    attemptId,
+    enabled: Boolean(session && session.status === 'in_progress'),
+    securityConfig: session?.security,
+    initialEventCount: session?.suspicious_event_count || 0,
+    onWarning: (warn) => {
+      showToast(warn.message, warn.severity === 'high' ? 'error' : 'warning', 6000);
+    },
+    onSuspended: (res) => {
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'suspended',
+              remaining_seconds: res.remaining_seconds,
+              suspension_reason: res.suspension_reason,
+              suspicious_event_count: res.suspicious_event_count,
+            }
+          : prev
+      );
+      showToast('Exam attempt automatically suspended. All answers and time are preserved.', 'error', 7000);
+    },
+  });
 
   // Replay any locally queued answers after brief network interruption
   const flushPendingQueue = useCallback(async () => {
@@ -427,8 +461,14 @@ export default function ExamRoomPage() {
         ? 'border-amberburn-500 bg-amberburn-500/20 text-amberburn-400'
         : 'border-jade-500/40 bg-obsidian-800 text-jade-400';
 
+  const copyRestricted = Boolean(session.security?.restrict_copy_paste);
+
   return (
-    <div className="min-h-screen bg-alabaster-100 text-obsidian-900 dark:bg-obsidian-950 dark:text-alabaster-100">
+    <div
+      className={`min-h-screen bg-alabaster-100 text-obsidian-900 dark:bg-obsidian-950 dark:text-alabaster-100 ${
+        copyRestricted ? 'select-none' : ''
+      }`}
+    >
       {/* Distraction-Free Sticky Exam Header */}
       <header className="sticky top-0 z-30 border-b border-obsidian-700/80 bg-obsidian-900 text-alabaster-50 shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -499,6 +539,44 @@ export default function ExamRoomPage() {
           />
         </div>
       </header>
+
+      {/* Proctoring Fullscreen Prompt & Live Warning Banners */}
+      <div className="mx-auto max-w-7xl space-y-2.5 px-4 pt-4 sm:px-6">
+        {session.security?.require_fullscreen && !isFullscreen && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amberburn-500/40 bg-amberburn-50 px-4 py-2.5 text-xs text-amberburn-700 dark:bg-amberburn-500/10 dark:text-amberburn-400">
+            <span className="flex items-center gap-2 font-medium">
+              <Maximize2 className="h-4 w-4 shrink-0" />
+              Fullscreen mode is requested for this exam. Exiting fullscreen or switching tabs is recorded for administrator review.
+            </span>
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amberburn-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amberburn-700"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              Enter Fullscreen
+            </button>
+          </div>
+        )}
+
+        {latestWarning && (
+          <div
+            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold ${
+              latestWarning.severity === 'high'
+                ? 'border-crimson-500/50 bg-crimson-50 text-crimson-700 dark:bg-crimson-500/15 dark:text-crimson-500'
+                : 'border-amberburn-500/50 bg-amberburn-50 text-amberburn-700 dark:bg-amberburn-500/15 dark:text-amberburn-400'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{latestWarning.message}</span>
+            </div>
+            <button type="button" onClick={dismissWarning} aria-label="Dismiss warning">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Main 2-Column Exam Workspace */}
       <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:py-8">
@@ -666,6 +744,15 @@ export default function ExamRoomPage() {
               <p className="pt-1 text-[11px] text-obsidian-600 dark:text-alabaster-300/75">
                 Answers save automatically on every click and survive page refreshes.
               </p>
+              <div className="flex justify-between border-t border-alabaster-200 pt-2 text-[11px] dark:border-obsidian-700">
+                <span className="text-obsidian-600 dark:text-alabaster-300/75">Activity Indicators</span>
+                <span className={`tabular-timer font-bold ${eventCount > 0 ? 'text-amberburn-600 dark:text-amberburn-400' : 'text-jade-700 dark:text-jade-400'}`}>
+                  {eventCount}
+                  {session.security?.suspension_threshold > 0
+                    ? ` / ${session.security.suspension_threshold}`
+                    : ''}
+                </span>
+              </div>
             </div>
           </div>
         </aside>
