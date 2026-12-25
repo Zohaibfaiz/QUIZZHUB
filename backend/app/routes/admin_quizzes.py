@@ -5,6 +5,13 @@ from app.dependencies.auth import require_admin
 from app.dependencies.db import get_db
 from app.models import User
 from app.schemas.admin import DeleteResponse
+from app.schemas.assignment import (
+    QuizAssignmentsResponse,
+    QuizAssignmentUpdateRequest,
+    QuizPublishRequest,
+    QuizPublishResponse,
+    QuizStatusChangeRequest,
+)
 from app.schemas.quiz import (
     QuestionCreateRequest,
     QuestionReorderRequest,
@@ -14,6 +21,12 @@ from app.schemas.quiz import (
     QuizDetailResponse,
     QuizListResponse,
     QuizUpdateRequest,
+)
+from app.services.assignment_service import (
+    change_quiz_status,
+    get_quiz_assignments,
+    publish_quiz,
+    update_quiz_assignments,
 )
 from app.services.quiz_service import (
     add_question,
@@ -148,3 +161,58 @@ def reorder_quiz_questions(
     db: Session = Depends(get_db),
 ) -> QuizDetailResponse:
     return reorder_questions(db, quiz_id, payload)
+
+
+@router.get(
+    "/{quiz_id}/assignments",
+    response_model=QuizAssignmentsResponse,
+    summary="View assigned students and attempt statuses for a quiz",
+)
+def read_quiz_assignments(
+    quiz_id: int,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> QuizAssignmentsResponse:
+    return get_quiz_assignments(db, quiz_id)
+
+
+@router.put(
+    "/{quiz_id}/assignments",
+    response_model=QuizAssignmentsResponse,
+    summary="Assign quiz to all students or selected students",
+)
+def set_quiz_assignments(
+    quiz_id: int,
+    payload: QuizAssignmentUpdateRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> QuizAssignmentsResponse:
+    return update_quiz_assignments(db, quiz_id, admin.id, payload)
+
+
+@router.post(
+    "/{quiz_id}/publish",
+    response_model=QuizPublishResponse,
+    summary="Validate, publish/schedule quiz, and notify assigned students",
+)
+def publish_draft_quiz(
+    quiz_id: int,
+    payload: QuizPublishRequest | None = None,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> QuizPublishResponse:
+    return publish_quiz(db, quiz_id, payload or QuizPublishRequest())
+
+
+@router.patch(
+    "/{quiz_id}/status",
+    response_model=QuizDetailResponse,
+    summary="Update quiz lifecycle status (complete, archive, revert to draft, reopen)",
+)
+def set_quiz_status(
+    quiz_id: int,
+    payload: QuizStatusChangeRequest,
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> QuizDetailResponse:
+    return change_quiz_status(db, quiz_id, payload)

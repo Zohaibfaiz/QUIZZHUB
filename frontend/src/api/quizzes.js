@@ -50,3 +50,29 @@ export const reorderQuizQuestions = async (quizId, questionIds) => {
   });
   return data;
 };
+
+export const fetchQuizAssignments = async (quizId) => {
+  const { data } = await apiClient.get(`/admin/quizzes/${quizId}/assignments`);
+  return data;
+};
+
+export const saveQuizAssignments = async (quizId, { assignToAll, studentIds }) => {
+  const { data } = await apiClient.put(`/admin/quizzes/${quizId}/assignments`, {
+    assign_to_all: assignToAll,
+    student_ids: studentIds,
+  });
+  return data;
+};
+
+export const publishQuiz = async (quizId, { startTime = null, endTime = null } = {}) => {
+  const { data } = await apiClient.post(`/admin/quizzes/${quizId}/publish`, {
+    start_time: startTime,
+    end_time: endTime,
+  });
+  return data;
+};
+
+export const changeQuizStatus = async (quizId, status) => {
+  const { data } = await apiClient.patch(`/admin/quizzes/${quizId}/status`, { status });
+  return data;
+};

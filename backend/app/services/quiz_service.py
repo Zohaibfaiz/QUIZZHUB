@@ -17,6 +17,7 @@ from app.schemas.quiz import (
     QuizSummaryItem,
     QuizUpdateRequest,
 )
+from app.services.scheduler_service import sync_quiz_lifecycle_statuses
 
 
 def recalculate_quiz_total_marks(db: Session, quiz: Quiz) -> Decimal:
@@ -84,6 +85,7 @@ def list_quizzes(
     page: int = 1,
     page_size: int = 20,
 ) -> QuizListResponse:
+    sync_quiz_lifecycle_statuses(db)
     base_query = select(Quiz)
 
     draft_count = (
@@ -258,14 +260,14 @@ def update_quiz(db: Session, quiz_id: int, payload: QuizUpdateRequest) -> QuizDe
     new_end = update_data.get("end_time", quiz.end_time)
     if new_start and new_end and new_end <= new_start:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="End time must be later than start time.",
         )
 
     if "passing_marks" in update_data and quiz.total_marks > Decimal("0.00"):
         if update_data["passing_marks"] > quiz.total_marks:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Passing marks cannot exceed total marks ({quiz.total_marks}).",
             )
 

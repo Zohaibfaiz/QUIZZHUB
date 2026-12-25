@@ -12,6 +12,7 @@ from app.routes.admin_quizzes import router as admin_quizzes_router
 from app.routes.admin_students import router as admin_students_router
 from app.routes.auth import router as auth_router
 from app.routes.health import router as health_router
+from app.services.scheduler_service import start_scheduler, stop_scheduler
 from app.utils.logger import setup_logging
 
 logger = setup_logging(debug=settings.DEBUG)
@@ -22,9 +23,12 @@ async def lifespan(_: FastAPI):
     connected, info = check_db_connection()
     if connected:
         logger.info("PostgreSQL connected: %s", info.split(",")[0])
+        if settings.ENVIRONMENT != "test":
+            start_scheduler()
     else:
         logger.warning("PostgreSQL not reachable at startup: %s", info)
     yield
+    stop_scheduler()
     logger.info("QUIZZHUB API shutting down cleanly.")
 
 

@@ -15,6 +15,7 @@ import {
   Loader2,
   Plus,
   Save,
+  Send,
   Settings,
   Square,
   Trash2,
@@ -31,6 +32,7 @@ import {
 import { useToast } from '../../context/ToastContext';
 import AIGeneratorPanel from './AIGeneratorPanel';
 import ExcelImportPanel from './ExcelImportPanel';
+import QuizPublishPanel from './QuizPublishPanel';
 
 const TYPE_META = {
   mcq: { label: 'MCQ (Single Correct)', short: 'MCQ' },
@@ -428,9 +430,18 @@ export default function QuizBuilderPage() {
             <BrainCircuit className="h-3.5 w-3.5" />
             AI Generator
           </button>
-          <span className="inline-flex items-center rounded-xl border border-obsidian-700 px-3.5 py-2 text-xs font-medium text-alabaster-300/60">
-            Assign &amp; Publish · Ph 9
-          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('publish')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === 'publish'
+                ? 'bg-jade-600 text-white shadow-glowJade'
+                : 'bg-obsidian-800 text-alabaster-300 hover:text-white'
+            }`}
+          >
+            <Send className="h-3.5 w-3.5" />
+            Assign &amp; Publish
+          </button>
         </div>
       </div>
 
@@ -755,7 +766,12 @@ export default function QuizBuilderPage() {
         />
       )}
 
-      {/* TAB 4: Quiz Settings & Metadata */}
+      {/* TAB 4: Assign, Security Rules & Publish */}
+      {activeTab === 'publish' && (
+        <QuizPublishPanel quiz={quiz} onUpdated={loadQuiz} />
+      )}
+
+      {/* TAB 5: Quiz Settings & Metadata */}
       {activeTab === 'settings' && settingsForm && (
         <form
           onSubmit={handleSaveSettings}

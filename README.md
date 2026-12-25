@@ -101,7 +101,7 @@ For full architecture diagrams, database relationships, state machines, and depl
 - [x] **Phase 6:** Manual quiz creation (MCQ, True/False, Multiple Select)
 - [x] **Phase 7:** Excel/CSV quiz import with template, validation & editable preview
 - [x] **Phase 8:** AI-based quiz generation (Gemini Structured Outputs + review gate)
-- [ ] **Phase 9:** Quiz configuration, assignment, scheduling & automated lifecycle scheduler
+- [x] **Phase 9:** Quiz configuration, assignment, scheduling & automated lifecycle scheduler
 - [ ] **Phase 10:** Student dashboard & distraction-free quiz interface
 - [ ] **Phase 11:** Automatic answer saving, backend-controlled timer & safe submission
 - [ ] **Phase 12:** Quiz security monitoring & suspicious activity tracking
