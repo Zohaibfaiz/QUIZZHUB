@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import check_db_connection
 from app.routes.admin_ai import router as admin_ai_router
+from app.routes.admin_analytics import router as admin_analytics_router
 from app.routes.admin_dashboard import router as admin_dashboard_router
 from app.routes.admin_imports import router as admin_imports_router
 from app.routes.admin_monitoring import router as admin_monitoring_router
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_reapprovals_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_warnings_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_results_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_analytics_router, prefix=settings.API_V1_PREFIX)
     app.include_router(student_portal_router, prefix=settings.API_V1_PREFIX)
 
     @app.get("/", tags=["Root"])

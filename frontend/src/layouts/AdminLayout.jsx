@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { to: '/admin/reapprovals', label: 'Reapprovals', icon: ShieldAlert, live: true },
   { to: '/admin/warnings', label: 'Warnings', icon: AlertTriangle, live: true },
   { to: '/admin/results', label: 'Results', icon: Award, live: true },
-  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, phase: 'Ph 16' },
+  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, live: true },
 ];
 
 const PAGE_TITLES = {

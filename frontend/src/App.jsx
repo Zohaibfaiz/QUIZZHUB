@@ -5,8 +5,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import AdminLayout from './layouts/AdminLayout';
 import StudentLayout from './layouts/StudentLayout';
-import AdminComingSoonPage from './pages/admin/AdminComingSoonPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AnalyticsPage from './pages/admin/AnalyticsPage';
 import LiveMonitorPage from './pages/admin/LiveMonitorPage';
 import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
@@ -54,16 +54,7 @@ export default function App() {
                 <Route path="reapprovals" element={<ReapprovalsPage />} />
                 <Route path="warnings" element={<WarningsPage />} />
                 <Route path="results" element={<ResultsPage />} />
-                <Route
-                  path="analytics"
-                  element={
-                    <AdminComingSoonPage
-                      title="Deep Analytics & Reports"
-                      phase="Phase 16"
-                      description="Quiz-wise, student-wise, question-wise accuracy, and suspicious-activity statistical dashboards."
-                    />
-                  }
-                />
+                <Route path="analytics" element={<AnalyticsPage />} />
               </Route>
 
               <Route

@@ -199,6 +199,15 @@ def publish_quiz(
             detail="Cannot publish a quiz with zero questions. Add at least one question first.",
         )
 
+    if quiz.passing_marks > quiz.total_marks:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"Passing marks ({quiz.passing_marks}) cannot exceed total quiz marks "
+                f"({quiz.total_marks}). Adjust passing marks or add more questions before publishing."
+            ),
+        )
+
     # Apply optional schedule overrides from publish request
     start_time = _ensure_utc(payload.start_time if payload.start_time is not None else quiz.start_time)
     end_time = _ensure_utc(payload.end_time if payload.end_time is not None else quiz.end_time)

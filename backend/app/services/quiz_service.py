@@ -28,8 +28,6 @@ def recalculate_quiz_total_marks(db: Session, quiz: Quiz) -> Decimal:
         )
     )
     quiz.total_marks = Decimal(str(total)).quantize(Decimal("0.01"))
-    if quiz.passing_marks > quiz.total_marks and quiz.total_marks > Decimal("0.00"):
-        quiz.passing_marks = quiz.total_marks
     return quiz.total_marks
 
 
