@@ -76,3 +76,8 @@ export const acknowledgeWarning = async (warningId) => {
   const { data } = await apiClient.patch(`/student/warnings/${warningId}/acknowledge`);
   return data;
 };
+
+export const fetchStudentReleasedScorecard = async (attemptId) => {
+  const { data } = await apiClient.get(`/student/results/${attemptId}`);
+  return data;
+};

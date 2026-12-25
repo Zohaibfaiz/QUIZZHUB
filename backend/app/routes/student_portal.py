@@ -10,6 +10,7 @@ from app.schemas.reapproval import (
     ReapprovalSubmitRequest,
     StudentReapprovalStatusResponse,
 )
+from app.schemas.results import DetailedScorecardResponse
 from app.schemas.student import (
     ExamSessionResponse,
     SaveAnswerRequest,
@@ -26,6 +27,7 @@ from app.services.reapproval_service import (
     resume_approved_attempt,
     submit_reapproval_request,
 )
+from app.services.results_service import build_detailed_scorecard
 from app.services.student_exam_service import (
     auto_save_student_answer,
     get_student_attempt_session,
@@ -204,3 +206,16 @@ def ack_warning(
     db: Session = Depends(get_db),
 ) -> dict[str, int | bool]:
     return acknowledge_student_warning(db, student, warning_id)
+
+
+@router.get(
+    "/results/{attempt_id}",
+    response_model=DetailedScorecardResponse,
+    summary="View detailed released scorecard (403 Forbidden if admin has not released results)",
+)
+def read_student_released_result(
+    attempt_id: int,
+    student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> DetailedScorecardResponse:
+    return build_detailed_scorecard(db, attempt_id, enforce_student_id=student.id)

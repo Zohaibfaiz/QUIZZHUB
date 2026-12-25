@@ -30,7 +30,7 @@ const NAV_ITEMS = [
   { to: '/admin/monitoring', label: 'Live Monitor', icon: Activity, live: true },
   { to: '/admin/reapprovals', label: 'Reapprovals', icon: ShieldAlert, live: true },
   { to: '/admin/warnings', label: 'Warnings', icon: AlertTriangle, live: true },
-  { to: '/admin/results', label: 'Results', icon: Award, phase: 'Ph 15' },
+  { to: '/admin/results', label: 'Results', icon: Award, live: true },
   { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, phase: 'Ph 16' },
 ];
 

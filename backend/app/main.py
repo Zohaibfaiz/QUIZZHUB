@@ -11,6 +11,7 @@ from app.routes.admin_imports import router as admin_imports_router
 from app.routes.admin_monitoring import router as admin_monitoring_router
 from app.routes.admin_quizzes import router as admin_quizzes_router
 from app.routes.admin_reapprovals import router as admin_reapprovals_router
+from app.routes.admin_results import router as admin_results_router
 from app.routes.admin_students import router as admin_students_router
 from app.routes.admin_warnings import router as admin_warnings_router
 from app.routes.auth import router as auth_router
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_monitoring_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_reapprovals_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_warnings_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_results_router, prefix=settings.API_V1_PREFIX)
     app.include_router(student_portal_router, prefix=settings.API_V1_PREFIX)
 
     @app.get("/", tags=["Root"])

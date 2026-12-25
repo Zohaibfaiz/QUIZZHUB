@@ -8,6 +8,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Eye,
   Loader2,
   Lock,
   PauseCircle,
@@ -15,7 +16,13 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
-import { acknowledgeWarning, fetchStudentDashboard, startQuizAttempt } from '../../api/student';
+import {
+  acknowledgeWarning,
+  fetchStudentDashboard,
+  fetchStudentReleasedScorecard,
+  startQuizAttempt,
+} from '../../api/student';
+import ScorecardModal from '../../components/ScorecardModal';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -33,6 +40,24 @@ export default function StudentDashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [startingQuizId, setStartingQuizId] = useState(null);
+  const [scorecardOpen, setScorecardOpen] = useState(false);
+  const [scorecardLoading, setScorecardLoading] = useState(false);
+  const [scorecard, setScorecard] = useState(null);
+
+  const openReleasedScorecard = async (attemptId) => {
+    setScorecardOpen(true);
+    setScorecardLoading(true);
+    setScorecard(null);
+    try {
+      const res = await fetchStudentReleasedScorecard(attemptId);
+      setScorecard(res);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Results are not available yet.', 'error');
+      setScorecardOpen(false);
+    } finally {
+      setScorecardLoading(false);
+    }
+  };
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -361,13 +386,22 @@ export default function StudentDashboardPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         {item.result_visible && item.obtained_marks !== null ? (
-                          <span
-                            className={`tabular-timer font-bold ${
-                              item.is_passed ? 'text-jade-700 dark:text-jade-400' : 'text-crimson-600'
-                            }`}
-                          >
-                            {Number(item.obtained_marks)} / {Number(item.total_marks)} ({Number(item.percentage)}%)
-                          </span>
+                          <div className="inline-flex items-center gap-2">
+                            <span
+                              className={`tabular-timer font-bold ${
+                                item.is_passed ? 'text-jade-700 dark:text-jade-400' : 'text-crimson-600'
+                              }`}
+                            >
+                              {Number(item.obtained_marks)} / {Number(item.total_marks)} ({Number(item.percentage)}%)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openReleasedScorecard(item.attempt_id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-jade-600/40 bg-jade-50 px-2 py-1 text-[10px] font-bold text-jade-800 hover:bg-jade-100 dark:bg-jade-500/15 dark:text-jade-400"
+                            >
+                              <Eye className="h-3 w-3" /> Details
+                            </button>
+                          </div>
                         ) : (
                           <span className="rounded-md bg-alabaster-200 px-2 py-0.5 text-[10px] font-semibold text-obsidian-700 dark:bg-obsidian-800 dark:text-alabaster-300">
                             Pending Admin Release
@@ -444,6 +478,13 @@ export default function StudentDashboardPage() {
           )}
         </section>
       </div>
+
+      <ScorecardModal
+        isOpen={scorecardOpen}
+        onClose={() => setScorecardOpen(false)}
+        loading={scorecardLoading}
+        scorecard={scorecard}
+      />
     </div>
   );
 }

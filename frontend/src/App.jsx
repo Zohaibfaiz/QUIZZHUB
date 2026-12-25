@@ -11,6 +11,7 @@ import LiveMonitorPage from './pages/admin/LiveMonitorPage';
 import QuizBuilderPage from './pages/admin/QuizBuilderPage';
 import QuizzesPage from './pages/admin/QuizzesPage';
 import ReapprovalsPage from './pages/admin/ReapprovalsPage';
+import ResultsPage from './pages/admin/ResultsPage';
 import StudentsPage from './pages/admin/StudentsPage';
 import WarningsPage from './pages/admin/WarningsPage';
 import LoginPage from './pages/auth/LoginPage';
@@ -52,16 +53,7 @@ export default function App() {
                 <Route path="monitoring" element={<LiveMonitorPage />} />
                 <Route path="reapprovals" element={<ReapprovalsPage />} />
                 <Route path="warnings" element={<WarningsPage />} />
-                <Route
-                  path="results"
-                  element={
-                    <AdminComingSoonPage
-                      title="Results & Excel/CSV Export"
-                      phase="Phase 15"
-                      description="Automatic evaluation ledger, release/hide result visibility toggles, and Excel/CSV exports."
-                    />
-                  }
-                />
+                <Route path="results" element={<ResultsPage />} />
                 <Route
                   path="analytics"
                   element={
