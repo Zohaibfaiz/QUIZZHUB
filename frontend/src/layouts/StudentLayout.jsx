@@ -1,5 +1,6 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { GraduationCap, LogOut, Moon, Sun } from 'lucide-react';
+import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -40,6 +41,8 @@ export default function StudentLayout() {
                 {profile?.registration_number || user?.email}
               </p>
             </div>
+
+            <NotificationBell variant="student" />
 
             <button
               type="button"

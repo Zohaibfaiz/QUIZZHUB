@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Award,
   BarChart3,
-  Bell,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -20,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -224,13 +224,7 @@ export default function AdminLayout() {
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amberburn-400" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            <button
-              type="button"
-              title="Notifications (Full live feed in Phase 17)"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-alabaster-300 bg-alabaster-50 text-obsidian-700 transition hover:border-jade-600 dark:border-obsidian-700 dark:bg-obsidian-800 dark:text-alabaster-200"
-            >
-              <Bell className="h-4 w-4" />
-            </button>
+            <NotificationBell variant="admin" />
 
             <div className="hidden items-center gap-2.5 rounded-xl border border-alabaster-300 bg-alabaster-50 py-1 pl-1.5 pr-3 sm:flex dark:border-obsidian-700 dark:bg-obsidian-800">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-obsidian-900 text-xs font-bold text-jade-400 dark:bg-jade-700 dark:text-white">

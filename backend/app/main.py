@@ -17,6 +17,7 @@ from app.routes.admin_students import router as admin_students_router
 from app.routes.admin_warnings import router as admin_warnings_router
 from app.routes.auth import router as auth_router
 from app.routes.health import router as health_router
+from app.routes.notifications import router as notifications_router
 from app.routes.student_portal import router as student_portal_router
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 from app.utils.logger import setup_logging
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_warnings_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_results_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_analytics_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(notifications_router, prefix=settings.API_V1_PREFIX)
     app.include_router(student_portal_router, prefix=settings.API_V1_PREFIX)
 
     @app.get("/", tags=["Root"])

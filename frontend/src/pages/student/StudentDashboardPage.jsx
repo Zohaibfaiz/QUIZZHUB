@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   acknowledgeWarning,
+  fetchMyReapprovals,
   fetchStudentDashboard,
   fetchStudentReleasedScorecard,
   startQuizAttempt,
@@ -32,12 +33,19 @@ const SEVERITY_BADGE = {
   high: 'bg-crimson-50 text-crimson-700 dark:bg-crimson-500/20 dark:text-crimson-500',
 };
 
+const REAPPROVAL_BADGE = {
+  pending: 'bg-amberburn-100 text-amberburn-700 dark:bg-amberburn-500/20 dark:text-amberburn-400',
+  approved: 'bg-jade-100 text-jade-800 dark:bg-jade-500/20 dark:text-jade-400',
+  rejected: 'bg-crimson-50 text-crimson-700 dark:bg-crimson-500/20 dark:text-crimson-500',
+};
+
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [data, setData] = useState(null);
+  const [reapprovals, setReapprovals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [startingQuizId, setStartingQuizId] = useState(null);
   const [scorecardOpen, setScorecardOpen] = useState(false);
@@ -62,8 +70,12 @@ export default function StudentDashboardPage() {
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchStudentDashboard();
+      const [res, reappRes] = await Promise.all([
+        fetchStudentDashboard(),
+        fetchMyReapprovals().catch(() => []),
+      ]);
       setData(res);
+      setReapprovals(Array.isArray(reappRes) ? reappRes : []);
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Failed to load your dashboard.', 'error');
     } finally {
@@ -338,6 +350,65 @@ export default function StudentDashboardPage() {
                 </div>
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amberburn-100 text-amberburn-700 dark:bg-amberburn-500/15 dark:text-amberburn-400">
                   <Lock className="h-4 w-4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Section 2.5: Reapproval Requests Tracker */}
+      {reapprovals.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="h-5 w-5 text-crimson-600 dark:text-crimson-400" />
+            <h2 className="font-display text-lg font-extrabold text-obsidian-900 dark:text-white">
+              Reapproval Requests
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {reapprovals.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-alabaster-300 bg-white p-5 shadow-sm dark:border-obsidian-800 dark:bg-obsidian-900"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-extrabold text-obsidian-900 dark:text-white">
+                      {req.quiz_title || `Attempt #${req.attempt_id}`}
+                    </h3>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                        REAPPROVAL_BADGE[req.status] || REAPPROVAL_BADGE.pending
+                      }`}
+                    >
+                      {req.status}
+                    </span>
+                  </div>
+                  {req.student_explanation && (
+                    <p className="mt-2 text-xs text-obsidian-700 dark:text-alabaster-300">
+                      <span className="font-semibold">Your explanation:</span> {req.student_explanation}
+                    </p>
+                  )}
+                  {req.admin_message && (
+                    <p className="mt-1.5 rounded-xl bg-alabaster-50 px-3 py-2 text-xs text-obsidian-800 dark:bg-obsidian-800/70 dark:text-alabaster-200">
+                      <span className="font-semibold">Admin response:</span> {req.admin_message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-alabaster-200 pt-3 text-[11px] text-obsidian-500 dark:border-obsidian-800 dark:text-alabaster-300/70">
+                  <span>Submitted {new Date(req.created_at).toLocaleString()}</span>
+                  {req.status === 'approved' && req.attempt_status === 'approved_to_resume' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/student/exam/${req.attempt_id}`)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amberburn-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-amberburn-700"
+                    >
+                      <Play className="h-3 w-3" /> Resume Exam
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

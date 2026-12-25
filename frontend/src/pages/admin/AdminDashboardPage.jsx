@@ -313,7 +313,7 @@ export default function AdminDashboardPage() {
               ))
             ) : (
               <p className="rounded-xl border border-dashed border-alabaster-300 py-8 text-center text-xs text-obsidian-600 dark:border-obsidian-700 dark:text-alabaster-300/75">
-                No quizzes created yet (coming in Phase 6).
+                No quizzes created yet. Open Quiz Studio to create your first assessment.
               </p>
             )}
           </div>
