@@ -6,6 +6,8 @@ import { ToastProvider } from './context/ToastContext';
 import AdminLayout from './layouts/AdminLayout';
 import AdminComingSoonPage from './pages/admin/AdminComingSoonPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import QuizBuilderPage from './pages/admin/QuizBuilderPage';
+import QuizzesPage from './pages/admin/QuizzesPage';
 import StudentsPage from './pages/admin/StudentsPage';
 import LoginPage from './pages/auth/LoginPage';
 import StudentDashboardShell from './pages/student/StudentDashboardShell';
@@ -40,16 +42,8 @@ export default function App() {
                 <Route index element={<Navigate to="/admin/dashboard" replace />} />
                 <Route path="dashboard" element={<AdminDashboardPage />} />
                 <Route path="students" element={<StudentsPage />} />
-                <Route
-                  path="quizzes"
-                  element={
-                    <AdminComingSoonPage
-                      title="Quiz Creation & Scheduling Studio"
-                      phase="Phases 6–9"
-                      description="Manual question authoring, Excel/CSV validated bulk import, Google Gemini AI generation with review gate, and quiz assignment/scheduling."
-                    />
-                  }
-                />
+                <Route path="quizzes" element={<QuizzesPage />} />
+                <Route path="quizzes/:quizId/builder" element={<QuizBuilderPage />} />
                 <Route
                   path="monitoring"
                   element={

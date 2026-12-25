@@ -26,7 +26,7 @@ import { useTheme } from '../context/ThemeContext';
 const NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, live: true },
   { to: '/admin/students', label: 'Students', icon: Users, live: true },
-  { to: '/admin/quizzes', label: 'Quizzes', icon: ClipboardList, phase: 'Ph 6–9' },
+  { to: '/admin/quizzes', label: 'Quizzes', icon: ClipboardList, live: true },
   { to: '/admin/monitoring', label: 'Live Monitor', icon: Activity, phase: 'Ph 12' },
   { to: '/admin/reapprovals', label: 'Reapprovals', icon: ShieldAlert, phase: 'Ph 13' },
   { to: '/admin/warnings', label: 'Warnings', icon: AlertTriangle, phase: 'Ph 14' },
